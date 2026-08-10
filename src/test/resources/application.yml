@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: ecommerce-platform-test
+
+  # ---------------------------------------------------------------------------
+  # H2 in-memory datasource (replaces MySQL for tests)
+  # ---------------------------------------------------------------------------
+  datasource:
+    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=MySQL
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+    open-in-view: false
+
+  # ---------------------------------------------------------------------------
+  # Embedded MongoDB (Flapdoodle) – URI is auto-configured by the test starter
+  # ---------------------------------------------------------------------------
+  data:
+    mongodb:
+      auto-index-creation: true
+
+# ---------------------------------------------------------------------------
+# Logging – keep it quiet during tests
+# ---------------------------------------------------------------------------
+logging:
+  level:
+    root: WARN
+    com.ecommerce.platform: INFO
