@@ -1,0 +1,126 @@
+openspec: '1.0'
+story:
+  id: US-002
+  title: Email Verification
+  description: Send a verification link to the user's email upon registration to verify
+    the email address.
+  feature:
+    id: F-01
+    title: User Registration
+  epic:
+    id: EP-001
+    title: User Account Creation
+  status: draft
+functional_requirement:
+  description: "## S-001\n\n### Purpose\nThis specification defines how the E-commerce\
+    \ Platform Service verifies user email addresses upon registration to ensure data\
+    \ integrity and account security.\n\n### Scope\nThis specification encompasses\
+    \ sending a verification link to a user's email and validating the email upon\
+    \ registration within the E-commerce Platform Service.\n\n### Non-Goals\n1. Handling\
+    \ registration form submissions\n2. User authentication post-registration\n3.\
+    \ Password recovery processes\n4. Spam protection measures\n5. Email delivery\
+    \ optimization\n6. User interface design for registration\n7. Interaction with\
+    \ third-party email providers\n8. Social login verification\n9. Shopping cart\
+    \ functionality\n10. Profile management services\n\n### Key Entities\n- **User**:\
+    \ Attributes include `email` (String), `isVerified` (Boolean)\n- **VerificationToken**:\
+    \ Attributes include `token` (String), `expiryDate` (Date), `userEmail` (String)\n\
+    \n### Functional Requirements\n- FR-001: The system SHALL generate a unique verification\
+    \ token upon user registration.\n- FR-002: The system MUST send a verification\
+    \ email containing the verification link to the newly registered user's email\
+    \ address.\n- FR-003: The system SHALL require that the verification token is\
+    \ valid and not expired when the user clicks the verification link.\n- FR-004:\
+    \ The system MUST update the user's status to verified upon successful verification\
+    \ of the email address.\n- FR-005: The system SHOULD resend the verification email\
+    \ if the user requests it through the registration interface.\n- FR-006: The system\
+    \ SHALL invalidate the token once it has been used for verification or has expired.\n\
+    \n### Assumptions Propagation\n- A-001: Verification emails will be sent immediately\
+    \ upon user registration.\n  - Cross-reference: FR-001, FR-002\n- A-002: Verification\
+    \ tokens are valid for 24 hours.\n  - Cross-reference: FR-003, FR-006\n- A-003:\
+    \ Users can request a resend of the verification email.\n  - Cross-reference:\
+    \ FR-005\n\n### Success Criteria\n- SC-001: Email verification link delivery success\
+    \ rate must be at least 95%.\n- SC-002: User verification status accuracy equals\
+    \ 100% post-verification.\n- SC-003: Resend request handling response time is\
+    \ less than 2 seconds.\n\n### Priority Levels\n- P1: FR-002, FR-004\n- P2: FR-001,\
+    \ FR-003, FR-005\n- P3: FR-006\n\n### Edge Cases\n- EC-001: Given a user with\
+    \ a non-verified email, when registration is completed without an available email\
+    \ server, then an error message shall inform the user and retry logic shall be\
+    \ initiated.\n- EC-002: Given an expired verification token, when a user clicks\
+    \ the verification link, then an error shall be displayed suggesting the resend\
+    \ option.\n- EC-003: Given a successfully verified email, when the verification\
+    \ link is clicked again, then the user should be informed that their email has\
+    \ already been verified.\n- EC-004: Given an incorrect or malformed token, when\
+    \ a user clicks an invalid verification link, then an error message should be\
+    \ displayed, and manual support escalation should be suggested.\n\n### Independent\
+    \ Testability\n- Preconditions: User registration is completed, email server is\
+    \ operational.\n- User Action: User clicks the verification link in the email.\n\
+    - Observable Outcome: User's email status updates to verified successfully."
+  acceptance_criteria:
+  - given_when_then: Given Send a verification link to the user's email upon registration
+      to verify the email address.
+  - given_when_then: When user interacts
+  - given_when_then: Then requirements are met
+  epic_acceptance_criteria:
+  - given_when_then: Given a new user, when they submit the registration form with
+      valid data, then they should receive a confirmation email.
+  - given_when_then: Given a user, when they request password recovery, then they
+      should receive password reset instructions.
+technical_design:
+  description: "## S-001\n\n## Contracts & Interfaces\n\n### API Contracts\n#### POST\
+    \ /api/v1/users/verification\n- **Request Payload**: `{ \"email\": \"string\"\
+    \ }`\n- **Response 200**: Verification email successfully resent.\n- **Response\
+    \ 400**: Invalid email address.\n- **Response 404**: User not found.\n\n### Data\
+    \ Schemas\n#### MySQL Table: Users\n- Modify existing:\n  - **Columns**: \n  \
+    \  - `email` (VARCHAR)\n    - `isVerified` (BOOLEAN)\n\n#### New MySQL Table:\
+    \ VerificationTokens\n- **Columns**:\n  - `token` (VARCHAR, PRIMARY KEY)\n  -\
+    \ `expiryDate` (DATETIME, INDEX)\n  - `userEmail` (VARCHAR, FOREIGN KEY references\
+    \ Users.email)\n\n## Test Strategy\n\n### Test Cases\n\n#### API Endpoint Tests\n\
+    - **Test POST /api/v1/users/verification**:\n  - Validate 200 response for successful\
+    \ email resent (`FR-005`).\n  - Validate 400 response for invalid email formats.\n\
+    \  - Validate 404 response for non-existent users.\n\n#### Token Validation Tests\n\
+    - Ensure tokens are uniquely generated (`FR-001`, `FR-006`).\n- Confirm expiry\
+    \ works correctly after 24 hours (`A-002`, `FR-003`).\n- Ensure token invalidation\
+    \ post-verification (`FR-006`).\n\n#### Email Verification Logic Tests\n- Update\
+    \ `isVerified` to true post-successful verification (`FR-004`).\n\n**Test Framework**:\
+    \ JUnit for Java-based components, Mockito for mocks. Supertest for any Node.js\
+    \ endpoints. MySQL test containers are used for integration tests.\n\n## Implementation\
+    \ Approach\n\n### Core Implementation Logic\n\n#### Email Verification Process\n\
+    - **Class `UserService`**:\n  - Method `generateVerificationToken(String email)`:\
+    \ Creates and stores a token for a given email. [FR-001]\n  - Method `sendVerificationEmail(String\
+    \ email)`: Initiates email sending with verification link. [FR-002]\n\n- **Class\
+    \ `VerificationService`**:\n  - Method `validateToken(String token)`: Checks token\
+    \ validity and expiry. [FR-003, FR-006]\n  - Method `verifyUserEmail(String token)`:\
+    \ Marks user as verified if token is valid. [FR-004]\n\n- **Class `ResendVerificationService`**:\n\
+    \  - Method `resendVerificationEmail(String email)`: Handles resend request, generating\
+    \ a new token if needed. [FR-005]\n\n### Inter-service Calls and Async Patterns\n\
+    - Email sending MUST use an asynchronous event-driven pattern to offload processing\
+    \ and ensure responsiveness. Spring's `@Async` or message queuing MAY be used.\n\
+    \n### ADRs\n\n#### ADR-001: Use of MySQL for Verification Token Storage\n- **Context**:\
+    \ Need for persistence of verification tokens.\n- **Decision**: Use MySQL due\
+    \ to existing integration in the service.\n- **Rationale**: Consistency and simplicity,\
+    \ leveraging existing schema.\n- **Alternative**: MongoDB was rejected due to\
+    \ increased complexity without matching benefit.\n\n#### ADR-002: Asynchronous\
+    \ Email Dispatching\n- **Context**: Ensuring immediate registration flow and non-blocking\
+    \ operations.\n- **Decision**: Use asynchronous task execution via Spring's `@Async`.\n\
+    - **Rationale**: Improved user experience and service scalability.\n- **Alternative**:\
+    \ Synchronous emails; rejected due to potential latency issues.\n\n### Simplicity\
+    \ Gate Assessment\n- **Appropriate**: All technical components map clearly to\
+    \ functional requirements. No unnecessary abstraction or activity identified.\n\
+    \  \n### Affected Services and API Changes\n- **Service**: E-commerce Platform\
+    \ Service\n- **API Changes**: Addition of POST /api/v1/users/verification for\
+    \ resending verification emails. Adjusted user verification logic, no existing\
+    \ service disruptions.\n\n### Context\nThe design integrates seamlessly into the\
+    \ current architecture, leveraging both Java Spring Boot and Node.js where applicable,\
+    \ harmonizing with existing database schemas, and ensuring compliance and performance\
+    \ criteria are robustly met."
+  affected_services:
+  - id: S-001
+  api_changes:
+  - service: S-001
+    endpoint: /api/v1/users/register
+    method: POST
+    change_type: enhancement
+  - service: S-001
+    endpoint: /api/v1/users/verification
+    method: GET
+    change_type: new
+gaps: []
