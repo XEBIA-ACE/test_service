@@ -1,27 +1,28 @@
-# AGENTS.md — E-commerce Platform Service
-
-> **Purpose:** This file is the authoritative scaffold specification for the E-commerce Platform Service. Every AI agent working on this repository must read and follow this document before writing a single line of code.
-
----
+# AGENTS.md — User Management Service
 
 ## 1. Stack
 
 | Technology | Role |
 |---|---|
-| **Java 21 (Spring Boot 3.x)** | Core backend service — user registration, authentication, business logic |
-| **Node.js 20 (Express 4.x)** | Cart microservice — shopping cart CRUD, price calculation |
-| **MySQL 8.x** | Relational persistence — users, orders, verified email tokens |
-| **MongoDB 7.x** | Document persistence — cart state, product catalogue snapshots |
-| **Docker / Docker Compose** | Container orchestration for all services and databases |
-| **Maven (Spring Boot)** | Java dependency management and build lifecycle |
-| **npm / pnpm (Node.js)** | Node dependency management |
-| **Spring Security + JWT** | Authentication and authorisation on the Java service |
-| **Mongoose** | ODM for MongoDB in the Node.js cart service |
-| **Spring Data JPA + Hibernate** | ORM for MySQL in the Java service |
-| **Flyway** | MySQL schema versioning and migrations |
-| **JavaMail / SendGrid SDK** | Email verification dispatch |
-| **JUnit 5 + Mockito** | Java unit and integration testing |
-| **Jest + Supertest** | Node.js unit and integration testing |
+| **Java 21** | Primary backend language (use virtual threads where applicable) |
+| **Spring Boot 3.x** | Application framework (REST, DI, lifecycle management) |
+| **Spring Data JPA / Hibernate** | ORM layer for PostgreSQL persistence |
+| **Spring Security** | Authentication scaffolding and password encoding |
+| **Spring Mail (Jakarta Mail)** | Email confirmation dispatch |
+| **Flyway** | Database schema versioning and migrations |
+| **PostgreSQL 16** | Primary relational database |
+| **MapStruct** | DTO ↔ entity mapping (compile-time, no reflection) |
+| **Lombok** | Boilerplate reduction (`@Builder`, `@Data`, etc.) |
+| **Bean Validation (Jakarta)** | Request payload validation (`@Valid`, custom validators) |
+| **JUnit 5 + Mockito** | Unit and integration testing |
+| **Testcontainers** | PostgreSQL container for integration tests |
+| **React 18** | Frontend SPA (user registration UI) |
+| **TypeScript** | Strict typing for all frontend code |
+| **Axios** | HTTP client for API calls |
+| **React Hook Form + Zod** | Form state management and schema validation |
+| **Vite** | Frontend build tool and dev server |
+| **Vitest + React Testing Library** | Frontend unit and component tests |
+| **Docker / Docker Compose** | Containerisation and local orchestration |
 | **GitHub Actions** | CI pipeline |
 
 ---
@@ -29,295 +30,243 @@
 ## 2. Project Structure
 
 ```
-ecommerce-platform/
+user-management-service/
+├── AGENTS.md                          # This file
+├── tasks.md                           # Agent-generated task tracker (created before coding)
+├── docker-compose.yml                 # Orchestrates app + postgres + mailhog
+├── docker-compose.override.yml        # Local dev overrides (volumes, hot-reload)
+├── .env.example                       # Template for required environment variables
+├── .github/
+│   └── workflows/
+│       └── ci.yml                     # GitHub Actions pipeline
 │
-├── AGENTS.md                          # This file — read before anything else
-├── tasks.md                           # Agent-generated task checklist (created before coding)
-├── docker-compose.yml                 # Orchestrates all services + databases
-├── docker-compose.override.yml        # Local dev overrides (ports, volumes, hot-reload)
-├── .env.example                       # Template for all required environment variables
-├── .gitignore
-├── README.md
-│
-├── user-service/                      # Java Spring Boot — user registration & auth
-│   ├── Dockerfile
-│   ├── pom.xml
+├── backend/                           # Spring Boot module root
+│   ├── Dockerfile                     # Multi-stage backend image
+│   ├── pom.xml                        # Maven build descriptor
 │   └── src/
 │       ├── main/
-│       │   ├── java/com/ecommerce/userservice/
-│       │   │   ├── UserServiceApplication.java        # Spring Boot entry point
+│       │   ├── java/com/company/usermanagement/
+│       │   │   ├── UserManagementApplication.java   # @SpringBootApplication entry point
 │       │   │   ├── config/
-│       │   │   │   ├── SecurityConfig.java            # Spring Security + JWT filter chain
-│       │   │   │   ├── JwtConfig.java                 # JWT properties binding
-│       │   │   │   └── MailConfig.java                # JavaMail / SendGrid config
-│       │   │   ├── controller/
-│       │   │   │   ├── AuthController.java            # POST /auth/register, POST /auth/verify, POST /auth/login
-│       │   │   │   └── UserController.java            # GET /users/{id} (authenticated)
-│       │   │   ├── dto/
-│       │   │   │   ├── RegisterRequestDto.java
-│       │   │   │   ├── RegisterResponseDto.java
-│       │   │   │   ├── LoginRequestDto.java
-│       │   │   │   └── LoginResponseDto.java
-│       │   │   ├── entity/
-│       │   │   │   ├── User.java                      # JPA entity mapped to MySQL `users` table
-│       │   │   │   └── EmailVerificationToken.java    # JPA entity for verification tokens
-│       │   │   ├── exception/
-│       │   │   │   ├── GlobalExceptionHandler.java    # @ControllerAdvice
-│       │   │   │   ├── UserAlreadyExistsException.java
-│       │   │   │   └── InvalidTokenException.java
-│       │   │   ├── repository/
-│       │   │   │   ├── UserRepository.java            # Spring Data JPA
-│       │   │   │   └── EmailVerificationTokenRepository.java
-│       │   │   ├── security/
-│       │   │   │   ├── JwtTokenProvider.java          # Token generation and validation
-│       │   │   │   └── JwtAuthenticationFilter.java   # OncePerRequestFilter
-│       │   │   └── service/
-│       │   │       ├── UserService.java               # Interface
-│       │   │       ├── UserServiceImpl.java           # Business logic
-│       │   │       ├── EmailService.java              # Interface
-│       │   │       └── EmailServiceImpl.java          # Sends verification emails
+│       │   │   │   ├── SecurityConfig.java           # Spring Security bean config
+│       │   │   │   ├── MailConfig.java               # JavaMailSender configuration
+│       │   │   │   └── OpenApiConfig.java            # SpringDoc / Swagger config
+│       │   │   ├── user/
+│       │   │   │   ├── controller/
+│       │   │   │   │   └── UserController.java       # REST endpoints for user operations
+│       │   │   │   ├── service/
+│       │   │   │   │   ├── UserService.java          # Interface defining user operations
+│       │   │   │   │   └── UserServiceImpl.java      # Business logic implementation
+│       │   │   │   ├── repository/
+│       │   │   │   │   └── UserRepository.java       # Spring Data JPA repository
+│       │   │   │   ├── domain/
+│       │   │   │   │   └── User.java                 # JPA entity
+│       │   │   │   ├── dto/
+│       │   │   │   │   ├── UserRegistrationRequest.java  # Inbound validated DTO
+│       │   │   │   │   └── UserResponse.java             # Outbound response DTO
+│       │   │   │   ├── mapper/
+│       │   │   │   │   └── UserMapper.java           # MapStruct interface
+│       │   │   │   └── validator/
+│       │   │   │       └── UniqueEmailValidator.java  # Custom constraint validator
+│       │   │   ├── email/
+│       │   │   │   ├── EmailService.java             # Interface for email dispatch
+│       │   │   │   └── EmailServiceImpl.java         # Spring Mail implementation
+│       │   │   └── exception/
+│       │   │       ├── GlobalExceptionHandler.java   # @RestControllerAdvice
+│       │   │       ├── UserAlreadyExistsException.java
+│       │   │       └── ErrorResponse.java            # Structured error payload DTO
 │       │   └── resources/
-│       │       ├── application.yml                    # Base configuration
-│       │       ├── application-dev.yml                # Dev profile
-│       │       ├── application-prod.yml               # Prod profile
+│       │       ├── application.yml                   # Base configuration (no secrets)
+│       │       ├── application-local.yml             # Local dev profile
+│       │       ├── application-test.yml              # Test profile (Testcontainers)
+│       │       ├── templates/
+│       │       │   └── email/
+│       │       │       └── registration-confirmation.html  # Thymeleaf email template
 │       │       └── db/migration/
-│       │           ├── V1__create_users_table.sql
-│       │           └── V2__create_email_verification_tokens_table.sql
+│       │           ├── V1__create_users_table.sql    # Initial schema
+│       │           └── V2__add_email_verified_flag.sql
 │       └── test/
-│           └── java/com/ecommerce/userservice/
-│               ├── controller/
-│               │   └── AuthControllerTest.java        # MockMvc integration tests
-│               ├── service/
-│               │   ├── UserServiceImplTest.java        # Unit tests with Mockito
-│               │   └── EmailServiceImplTest.java
-│               ├── repository/
-│               │   └── UserRepositoryTest.java        # @DataJpaTest slice tests
-│               └── security/
-│                   └── JwtTokenProviderTest.java
+│           ├── java/com/company/usermanagement/
+│           │   ├── user/
+│           │   │   ├── controller/
+│           │   │   │   └── UserControllerTest.java   # MockMvc slice tests (@WebMvcTest)
+│           │   │   ├── service/
+│           │   │   │   └── UserServiceImplTest.java  # Pure unit tests (Mockito)
+│           │   │   └── repository/
+│           │   │       └── UserRepositoryTest.java   # @DataJpaTest with Testcontainers
+│           │   ├── email/
+│           │   │   └── EmailServiceImplTest.java     # Unit test with mocked JavaMailSender
+│           │   └── integration/
+│           │       └── UserRegistrationIntegrationTest.java  # Full-stack @SpringBootTest
+│           └── resources/
+│               └── application-test.yml              # Testcontainers datasource override
 │
-├── cart-service/                      # Node.js Express — cart operations & pricing
-│   ├── Dockerfile
-│   ├── package.json
-│   ├── pnpm-lock.yaml
-│   ├── jest.config.js
-│   ├── .eslintrc.js
-│   └── src/
-│       ├── app.js                     # Express app factory (no listen call — testable)
-│       ├── server.js                  # Entry point — calls app.listen()
-│       ├── config/
-│       │   ├── db.js                  # Mongoose connection setup
-│       │   └── env.js                 # Validated env vars via dotenv + joi
-│       ├── controllers/
-│       │   └── cartController.js      # Route handler functions
-│       ├── middleware/
-│       │   ├── authMiddleware.js      # Validates JWT from user-service
-│       │   ├── errorHandler.js        # Centralised error response middleware
-│       │   └── validateRequest.js     # Joi schema validation middleware
-│       ├── models/
-│       │   └── Cart.js                # Mongoose schema/model
-│       ├── routes/
-│       │   └── cartRoutes.js          # POST /cart, GET /cart/:userId, PATCH /cart/:userId/items, DELETE /cart/:userId/items/:itemId
-│       ├── services/
-│       │   ├── cartService.js         # Cart add/remove/update logic
-│       │   └── pricingService.js      # Total price calculation logic
-│       └── utils/
-│           └── logger.js              # Winston logger
-│   └── tests/
-│       ├── unit/
-│       │   ├── cartService.test.js
-│       │   └── pricingService.test.js
-│       └── integration/
-│           └── cartRoutes.test.js     # Supertest against in-memory MongoDB
-│
-└── .github/
-    └── workflows/
-        ├── ci-user-service.yml        # Java CI pipeline
-        └── ci-cart-service.yml        # Node.js CI pipeline
+└── frontend/                          # React + Vite module root
+    ├── Dockerfile                     # Multi-stage frontend image (build → nginx)
+    ├── package.json
+    ├── tsconfig.json                  # Strict TypeScript config
+    ├── vite.config.ts
+    ├── vitest.config.ts
+    ├── index.html
+    ├── public/
+    └── src/
+        ├── main.tsx                   # React entry point
+        ├── App.tsx                    # Root component and router setup
+        ├── api/
+        │   └── userApi.ts             # Axios calls to backend (typed with TS interfaces)
+        ├── features/
+        │   └── registration/
+        │       ├── RegistrationPage.tsx          # Page-level component
+        │       ├── RegistrationForm.tsx          # React Hook Form + Zod schema
+        │       ├── RegistrationForm.test.tsx     # Vitest + RTL component tests
+        │       └── registrationSchema.ts         # Zod validation schema
+        ├── components/
+        │   └── common/
+        │       ├── FormInput.tsx                 # Reusable controlled input
+        │       └── ErrorMessage.tsx              # Validation error display
+        ├── hooks/
+        │   └── useRegistration.ts               # Mutation hook (wraps userApi)
+        └── types/
+            └── user.ts                          # Shared TypeScript interfaces
 ```
 
 ---
 
 ## 3. Required Workflow
 
-The agent **must** execute steps in this exact order. Do not skip or reorder steps.
+The agent **must** follow these steps in order. Do not skip or reorder steps.
 
-### Step 1 — Read All Specifications
-- Read `AGENTS.md` (this file) completely before touching any file.
-- Read any story-level spec files present in the repository.
-- Identify all acceptance criteria and map them to implementation tasks.
+### Step 1 — Read Specifications
+- Read all story-level spec documents provided in the task context before writing any code.
+- Identify: all API contracts, validation rules, email trigger conditions, and acceptance criteria.
+- Note any ambiguities; add them as `⚠️ ASSUMPTION:` comments in `tasks.md`.
 
 ### Step 2 — Create `tasks.md`
-- Create `tasks.md` at the repository root **before writing any source code**.
-- Structure it as a Markdown checklist with sections: `[ ] Scaffold`, `[ ] Implementation`, `[ ] Tests`, `[ ] Docker`, `[ ] CI`, `[ ] Validation`.
-- Every discrete unit of work must be its own checkbox item.
-- Example entry: `- [ ] Implement UserServiceImpl.registerUser() with duplicate-email guard`
+Create `tasks.md` in the project root before writing any implementation code. Structure it as:
 
-### Step 3 — Scaffold the Project Structure
-- Create every directory and placeholder file from Section 2 exactly as specified.
-- Initialise the Java project with `mvn archetype:generate` or write `pom.xml` directly.
-- Initialise the Node project with `pnpm init` and install dependencies listed in Section 1.
-- Populate `.env.example` with every environment variable referenced anywhere in code.
+```markdown
+# Task Tracker — User Management Service
 
-### Step 4 — Implement Features
-- Implement features in dependency order: entities → repositories → services → controllers → routes.
-- Mark each `tasks.md` checkbox as complete (`[x]`) immediately after finishing that unit.
-- Never leave a partially implemented method without a `// TODO:` comment and a corresponding open task.
+## Status Legend
+- [ ] Not started  - [~] In progress  - [x] Done  - [!] Blocked
 
-### Step 5 — Write and Run Tests
-- Write tests **alongside** implementation, not after all code is complete.
-- Achieve ≥ 90% line and branch coverage before proceeding to Docker setup.
-- Run Java tests: `mvn verify` from `user-service/`.
-- Run Node tests: `pnpm test --coverage` from `cart-service/`.
-- All tests must pass with zero failures before moving to Step 6.
+## Tasks
+- [ ] TASK-001: Scaffold Maven project structure and pom.xml
+- [ ] TASK-002: Configure application.yml and profiles
+- [ ] TASK-003: Write Flyway migration V1 (users table)
+- [ ] TASK-004: Implement User JPA entity
+- [ ] TASK-005: Implement UserRepository
+- [ ] TASK-006: Implement UserRegistrationRequest DTO with Bean Validation
+- [ ] TASK-007: Implement UserMapper (MapStruct)
+- [ ] TASK-008: Implement UserServiceImpl (registration logic)
+- [ ] TASK-009: Implement EmailServiceImpl (confirmation email)
+- [ ] TASK-010: Implement UserController (POST /api/v1/users/register)
+- [ ] TASK-011: Implement GlobalExceptionHandler
+- [ ] TASK-012: Write unit tests — UserServiceImplTest
+- [ ] TASK-013: Write unit tests — EmailServiceImplTest
+- [ ] TASK-014: Write slice tests — UserControllerTest
+- [ ] TASK-015: Write repository tests — UserRepositoryTest
+- [ ] TASK-016: Write integration test — UserRegistrationIntegrationTest
+- [ ] TASK-017: Scaffold React/Vite frontend
+- [ ] TASK-018: Implement RegistrationForm with Zod validation
+- [ ] TASK-019: Implement userApi.ts Axios client
+- [ ] TASK-020: Write frontend component tests
+- [ ] TASK-021: Write Dockerfiles (backend + frontend)
+- [ ] TASK-022: Write docker-compose.yml
+- [ ] TASK-023: Write GitHub Actions CI workflow
+- [ ] TASK-024: Validate coverage ≥ 90% (backend + frontend)
+```
 
-### Step 6 — Docker Validation
-- Build all images: `docker compose build`.
-- Start the full stack: `docker compose up -d`.
-- Execute smoke tests: hit each service's `/actuator/health` (Java) and `/health` (Node) endpoint and assert HTTP 200.
-- Tear down: `docker compose down -v`.
+Update task status as each task is completed.
 
-### Step 7 — Final Validation Checklist
-Before declaring work complete, verify every item:
-- `tasks.md` has zero unchecked boxes.
-- `mvn verify` passes with ≥ 90% coverage.
-- `pnpm test --coverage` passes with ≥ 90% coverage.
-- `docker compose up -d` starts all containers without errors.
-- All environment variables documented in `.env.example`.
-- No secrets or credentials committed to source.
+### Step 3 — Implement Backend (in dependency order)
+1. `pom.xml` → `application.yml` → Flyway migrations → Entity → Repository → DTOs → Mapper → Service → EmailService → Controller → ExceptionHandler.
+2. Run `./mvnw compile` after each layer. Fix all compiler errors before proceeding.
+3. Never commit code that does not compile.
+
+### Step 4 — Implement Frontend (after backend API is stable)
+1. Scaffold with Vite: `npm create vite@latest frontend -- --template react-ts`.
+2. Install dependencies: `npm install axios react-hook-form zod @hookform/resolvers`.
+3. Implement in order: types → api client → Zod schema → form component → page → hooks.
+4. Run `npm run build` to verify no TypeScript errors before writing tests.
+
+### Step 5 — Write Tests
+- Write tests for each layer as specified in Section 5.
+- Run backend tests: `./mvnw test`.
+- Run frontend tests: `npm run test`.
+- Do not proceed to Step 6 until all tests pass.
+
+### Step 6 — Validate
+- Generate backend coverage report: `./mvnw verify` (JaCoCo).
+- Generate frontend coverage: `npm run test -- --coverage`.
+- Confirm both meet the **90% unit test coverage** threshold.
+- Run `./mvnw checkstyle:check` and `npm run lint` — zero violations allowed.
+- Run `docker compose up --build` and perform a manual smoke test of the registration flow end-to-end.
+- Mark all tasks `[x]` in `tasks.md` only after validation passes.
 
 ---
 
 ## 4. Coding Conventions
 
-### General
-- All code, comments, and documentation must be written in **English**.
-- No magic strings or numbers — use named constants or enum values.
-- Every public method must have a Javadoc (Java) or JSDoc (Node) comment.
+### Java / Spring Boot
 
-### Java (Spring Boot)
-| Concern | Convention |
+| Rule | Detail |
 |---|---|
-| Package root | `com.ecommerce.userservice` |
-| Class naming | PascalCase; suffix by layer: `*Controller`, `*Service`, `*ServiceImpl`, `*Repository`, `*Entity`, `*Dto` |
-| Method naming | camelCase verbs: `registerUser()`, `sendVerificationEmail()`, `findByEmail()` |
-| DTOs | Immutable Java Records where possible; use `@Valid` on all controller parameters |
-| Exceptions | Custom checked exceptions in `exception/` package; always caught and mapped in `GlobalExceptionHandler` |
-| Transactions | `@Transactional` on `*ServiceImpl` methods that write to the database |
-| Configuration | All config via `application.yml` profiles; bind with `@ConfigurationProperties` |
-| Logging | SLF4J + Logback; `private static final Logger log = LoggerFactory.getLogger(ClassName.class)` |
-| Security | Passwords hashed with BCrypt (strength ≥ 12); never log passwords or tokens |
+| **Package structure** | Feature-first: `com.company.usermanagement.{feature}.{layer}` |
+| **Class naming** | `PascalCase`; suffix by role: `*Controller`, `*Service`, `*ServiceImpl`, `*Repository`, `*Mapper`, `*Request`, `*Response` |
+| **Method naming** | `camelCase`; verb-first: `registerUser()`, `sendConfirmationEmail()`, `findByEmail()` |
+| **Constants** | `UPPER_SNAKE_CASE` in dedicated `*Constants.java` class |
+| **DTOs** | Use Java `record` for immutable DTOs (e.g., `UserResponse`); use regular class + `@Builder` for mutable request objects |
+| **Entities** | Annotate with `@Entity`, `@Table(name="users")`; use `UUID` as primary key; include `createdAt`/`updatedAt` with `@CreationTimestamp`/`@UpdateTimestamp` |
+| **Validation** | All validation annotations on the DTO, never on the entity; use `@Valid` in controller method parameters |
+| **Service layer** | `UserService` interface + `UserServiceImpl`; all business logic lives in the service, never in the controller |
+| **Transactions** | `@Transactional` on service methods that write; `@Transactional(readOnly = true)` on reads |
+| **Exception handling** | Throw domain exceptions (`UserAlreadyExistsException`) from service; catch and map in `GlobalExceptionHandler` only |
+| **Logging** | Use SLF4J `LoggerFactory`; log at `INFO` for business events, `DEBUG` for diagnostics, `ERROR` for exceptions with stack traces |
+| **No field injection** | Use constructor injection only; Lombok `@RequiredArgsConstructor` is acceptable |
+| **Profiles** | `local`, `test`, `prod`; never hardcode environment-specific values |
 
-### Node.js (Express)
-| Concern | Convention |
+### TypeScript / React
+
+| Rule | Detail |
 |---|---|
-| Module format | CommonJS (`require`/`module.exports`) — consistent throughout |
-| File naming | camelCase for files: `cartService.js`, `pricingService.js` |
-| Function naming | camelCase verbs: `addItemToCart()`, `removeItemFromCart()`, `calculateTotal()` |
-| Error handling | All async route handlers wrapped with `asyncHandler` utility; errors propagate to `errorHandler` middleware |
-| Validation | Joi schemas defined inline in `validateRequest.js` or co-located with routes |
-| Environment | All env vars accessed exclusively through `config/env.js`; never `process.env` directly in business logic |
-| Logging | Winston logger from `utils/logger.js`; structured JSON in production |
-| Mongoose models | Define schema with explicit field types, `required`, and `default` values; enable `timestamps: true` |
-
-### REST API Conventions
-- HTTP verbs: `POST` create, `GET` read, `PATCH` partial update, `DELETE` remove.
-- Response envelope: `{ "data": {}, "message": "", "status": 200 }`.
-- Error envelope: `{ "error": { "code": "USER_ALREADY_EXISTS", "message": "..." }, "status": 409 }`.
-- All endpoints return `Content-Type: application/json`.
-- Use HTTP 422 for validation errors, 409 for conflicts, 401 for auth failures, 404 for not found.
+| **File naming** | `PascalCase` for components (`RegistrationForm.tsx`); `camelCase` for hooks (`useRegistration.ts`), utils, and API files |
+| **Component structure** | One component per file; named exports only (no default exports except pages) |
+| **TypeScript** | `strict: true` in `tsconfig.json`; no `any` types; define all API response shapes in `src/types/` |
+| **Forms** | React Hook Form for all form state; Zod schema defined separately in `*Schema.ts` file; resolver wired via `@hookform/resolvers/zod` |
+| **API calls** | All HTTP calls in `src/api/`; return typed responses; handle errors explicitly — no silent catches |
+| **Hooks** | Custom hooks in `src/hooks/`; prefix with `use`; single responsibility |
+| **Styling** | CSS Modules (`.module.css`) co-located with component files |
+| **No inline styles** | Zero `style={{}}` props in JSX |
 
 ---
 
 ## 5. Testing
 
-### Java — JUnit 5 + Mockito
+### Backend Testing Strategy
 
-**Unit tests** (`src/test/java/.../service/`)
-- Test each `*ServiceImpl` method in isolation.
-- Mock all dependencies with `@Mock` / `@InjectMocks`.
-- Name tests: `methodName_stateUnderTest_expectedBehaviour()`.
-- Example: `registerUser_whenEmailAlreadyExists_throwsUserAlreadyExistsException()`
+#### Unit Tests (Mockito — target: 90%+ line coverage)
 
-**Slice tests** (`src/test/java/.../repository/`)
-- Use `@DataJpaTest` with an H2 in-memory database.
-- Test custom query methods and constraint violations.
+**`UserServiceImplTest.java`**
+- Mock `UserRepository` and `EmailService`.
+- Test: successful registration creates user and triggers email.
+- Test: duplicate email throws `UserAlreadyExistsException`.
+- Test: password is encoded before persistence (verify `PasswordEncoder` called).
+- Test: `EmailService.sendConfirmationEmail()` called exactly once on success.
 
-**Integration tests** (`src/test/java/.../controller/`)
-- Use `@SpringBootTest(webEnvironment = RANDOM_PORT)` + `@AutoConfigureMockMvc`.
-- Use Testcontainers for MySQL when testing full persistence stack.
-- Test full HTTP request/response cycles including headers and status codes.
+**`EmailServiceImplTest.java`**
+- Mock `JavaMailSender` and `TemplateEngine`.
+- Test: `MimeMessage` is constructed with correct `to`, `subject`, and HTML body.
+- Test: `MailException` is caught and re-thrown as a domain exception.
 
-**Run tests:**
-```bash
-cd user-service
-mvn verify -Pcoverage          # Runs JaCoCo; fails build below 90% coverage
-```
+**`UserControllerTest.java`** (`@WebMvcTest`)
+- Mock `UserService` via `@MockBean`.
+- Test: `POST /api/v1/users/register` with valid payload returns `201 Created` with `UserResponse`.
+- Test: Invalid payload (missing email, weak password) returns `400 Bad Request` with structured `ErrorResponse`.
+- Test: Duplicate email returns `409 Conflict`.
+- Test: Verify response body field names match the API contract.
 
-**Coverage enforcement** (`pom.xml`):
-```xml
-<plugin>
-  <groupId>org.jacoco</groupId>
-  <artifactId>jacoco-maven-plugin</artifactId>
-  <configuration>
-    <rules>
-      <rule>
-        <limits>
-          <limit>
-            <counter>LINE</counter>
-            <minimum>0.90</minimum>
-          </limit>
-          <limit>
-            <counter>BRANCH</counter>
-            <minimum>0.90</minimum>
-          </limit>
-        </limits>
-      </rule>
-    </rules>
-  </configuration>
-</plugin>
-```
-
----
-
-### Node.js — Jest + Supertest
-
-**Unit tests** (`tests/unit/`)
-- Test each service function in isolation using Jest mocks.
-- Mock Mongoose models with `jest.mock('../models/Cart')`.
-- Name test files: `<module>.test.js`.
-
-**Integration tests** (`tests/integration/`)
-- Use `mongodb-memory-server` for in-process MongoDB.
-- Use Supertest against the Express `app` (not `server.js`).
-- Assert status codes, response envelopes, and database state.
-
-**Run tests:**
-```bash
-cd cart-service
-pnpm test --coverage --coverageThreshold='{"global":{"lines":90,"branches":90}}'
-```
-
-**`jest.config.js`:**
-```js
-module.exports = {
-  testEnvironment: 'node',
-  coverageDirectory: 'coverage',
-  collectCoverageFrom: ['src/**/*.js'],
-  coverageThreshold: {
-    global: { lines: 90, branches: 90, functions: 90, statements: 90 }
-  }
-};
-```
-
----
-
-## 6. Docker & CI
-
-### Dockerfiles
-
-**`user-service/Dockerfile`** (multi-stage):
-```dockerfile
-# Stage 1 — Build
-FROM maven:3.9-eclipse-temurin-21 AS build
-WORKDIR /app
-COPY pom.
+**`UserRepositoryTest.java`** (`@DataJpaTest` + Testcontainers)
+- Test: `save()` persists user and auto-generates UUID.
+- Test: `findByEmail()` returns correct user.
+- Test:
