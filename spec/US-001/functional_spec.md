@@ -1,63 +1,63 @@
-## S-001
+## S-LEAVE-001
 
-### Functional Specification for User Registration
+### Purpose
+This specification defines the required functionality of the Leave Management Service to manage leave applications, enforce company policies, validate leave balances, and provide up-to-date leave information to employees.
 
-#### Purpose
-To specify the requirements for enabling new users to register on the E-commerce Platform Service.
+### Scope
+The specification applies to the Leave Management Service and includes functionalities for applying and managing different types of leave requests, validating leave balances, and enforcing company policies.
 
-#### Scope
-This specification covers the registration process for new users within the E-commerce Platform Service, focusing on collecting and validating user information.
+### Non-Goals
+1. Implementing user authentication flows
+2. Designing notification systems
+3. Handling payroll adjustments
+4. Managing employee personal details outside leave context
+5. Implementing detailed UI/UX specifics
+6. Integrating with external payroll systems
+7. Providing audit logs for management review
+8. Supporting international leave policies 
+9. Creating HR reports
 
-#### Non-Goals
-1. User login functionality
-2. Password recovery process
-3. Shopping cart management
-4. Product browsing
-5. Order placement
-6. Payment processing
-7. User profile updates
-8. Notification preferences
-9. Account deletions
+### Key Entities
+- **Employee**: Contains attributes like `employeeId (String)`, `name (String)`, `leaveBalance (Map<LeaveType, Integer>)`
+- **LeaveRequest**: Attributes include `requestId (String)`, `employeeId (String)`, `leaveType (Enum)`, `startDate (Date)`, `endDate (Date)`, `status (String)`
+- **LeaveType**: Enum values: `Annual`, `Sick`, `Maternity`, `Paternity`, `Emergency`, `Custom`
 
-#### Key Entities
-- **User**: 
-  - Attributes: `username` (String), `email` (String), `password` (String)
-  - Relationships: None
+### Functional Requirements
+- FR-001: The system SHALL allow employees to submit leave requests for all predefined leave types.
+- FR-002: The system MUST validate leave balances before approving a request.
+- FR-003: The system MUST enforce company leave policies during request submission and approval.
+- FR-004: The system SHALL provide up-to-date leave balances to employees.
+- FR-005: The system SHOULD handle validation errors with descriptive feedback.
+- FR-006: The system MUST NOT approve leave requests if leave balances are insufficient.
+- FR-007: The system SHALL allow employees to view their leave request history.
+- FR-008: The system SHALL integrate with the policy engine to apply dynamic leave rules.
+- FR-009: The system SHOULD accommodate custom leave types defined by the enterprise.
+- FR-010: The system MAY trigger notifications upon leave request status changes.
 
-#### Functional Requirements
+### Assumptions Propagation
+- A-001: Leave requests are approved based on existing company policies. (Related: FR-003, FR-008)
+- A-002: Employees' leave balances are updated in real-time. (Related: FR-004)
+- A-003: Custom leave types are permitted within company constraints. (Related: FR-009)
 
-- **FR-001**: The system SHALL allow new users to input `username`, `email`, and `password` during registration.
-- **FR-002**: The system MUST validate that `username` is unique within the system.
-- **FR-003**: The system MUST validate that `email` is in a valid format and unique.
-- **FR-004**: The system SHALL require a `password` with a minimum of 8 characters, at least one uppercase letter, one lowercase letter, and one number.
-- **FR-005**: The system SHALL encrypt the `password` before storing it.
-- **FR-006**: The system MUST create a new user account upon successful validation of inputs.
-- **FR-007**: The system SHALL notify the user of successful registration via confirmation on the user interface.
-- **FR-008**: The system SHALL NOT store plaintext passwords.
-- **FR-009**: The system SHOULD inform the user of any input validation errors with appropriate messages.
+### Success Criteria
+- SC-001: 90% of leave requests are validated successfully within 5 seconds.
+- SC-002: Leave balance information must be updated and correct in at least 99% of all queries.
+- SC-003: At least 95% of submitted requests compliant with policies must receive approval.
 
-#### Assumptions Propagation
-- **A-001**: Assume new users have not interacted with the system before. Affects: FR-002, FR-003.
+### Priority Levels
+- P1: FR-001, FR-002, FR-003, FR-004
+- P2: FR-005, FR-006, FR-007, FR-008
+- P3: FR-009, FR-010
 
-#### Success Criteria
-- **SC-001**: Registration success rate must be at least 95%.
-- **SC-002**: User receives feedback on input validation errors in less than 2 seconds.
+### Edge Cases
+- EC-001: Given an employee request, when the balance is negative, then deny with a message explaining insufficient leave.
+- EC-002: Given a custom leave type request, when no policy exists, then reject and inform policy absence.
+- EC-003: Given a duplicate request submission, when already pending, then combine or cancel the subsequent request.
 
-#### Priority Levels
-- **P1**: FR-001, FR-006, FR-007
-- **P2**: FR-002, FR-003, FR-004, FR-005, FR-009
-- **P3**: No requirements in this category as all relevant to user outcomes and core functionality
+### Independent Testability
+- Preconditions: Employee logged in, leave balance known, policies loaded
+- Action: Employee submits a leave request
+- Outcome: System processes and gives feedback on request submission
 
-#### Edge Cases
-- **EC-001**: Given a user attempts to register with an email already in use, when the registration form is submitted, then the system should display a specific error message about email duplication.
-- **EC-002**: Given a user inputs a password with only lowercase letters, when the registration form is submitted, then the system should reject the registration due to password policy violation.
-- **EC-003**: Given a user inputs an invalid email format, when the registration form is submitted, then the system should reject it and prompt the user to correct the email format.
-
-#### Independent Testability
-- **Minimum Viable Test Scenario**:
-  - Preconditions: No prior account with the provided `email` or `username`, client connected to the registration interface.
-  - User Action: Enter valid `username`, `email`, and `password`, then submit the registration form.
-  - Outcome: User receives a registration success message on the screen.
-
-#### Separation of Concerns
-The specification addresses the behavior necessary for effective user registration, focusing purely on user interaction and business rules for information validation without implementation or system integration details.
+### Separation of Concerns
+The functional specification focuses on what the system does concerning employee leave management without detailing technical implementation specifics like HTTP specifics or database interactions. Integration points involve coordination with the policy engine to dynamically apply leave rules.

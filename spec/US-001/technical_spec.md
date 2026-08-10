@@ -1,113 +1,94 @@
-## S-001
+## S-LEAVE-001
 
-# Technical Design Specification for User Registration in the E-commerce Platform Service
+### Contracts & Interfaces
 
-## Contracts & Interfaces
+**API Contracts**
 
-### API Contracts
+1. **POST /api/v1/leaves**
+   - **Request**: Contains `employeeId`, `leaveType`, `startDate`, `endDate`.
+   - **Response**: Provides `requestId`, `status`, and `message`.
+   - **Validation**: Checks leave balance and policy compliance.
 
-#### Endpoint: POST /api/v1/auth/register
-- **Description**: Registers a new user account.
-- **Request Body**: 
-  - `username`: String (required)
-  - `email`: String (required, valid email format)
-  - `password`: String (required, must satisfy password policy)
-- **Response**:
-  - **Success (201 Created)**: 
-    - Body: `{ "message": "Registration successful" }`
-  - **Error (400 Bad Request)**: 
-    - Body: `{ "error": "Validation errors" }`
-  - **Error (409 Conflict)**: 
-    - Body: `{ "error": "Username or email already exists" }`
+2. **GET /api/v1/leaves/{employeeId}**
+   - **Response**: Array of `LeaveRequest`, each containing `requestId`, `leaveType`, `startDate`, `endDate`, `status`.
+   - **Validation**: Confirms valid `employeeId`.
 
-### Data Model Changes
+3. **PUT /api/v1/leaves/{leaveId}**
+   - **Request**: Contains status changes, if applicable.
+   - **Response**: Confirms status update or provides error message.
 
-#### Users Table (MySQL)
-- **Table Name**: `users`
-- **Columns**:
-  - `id`: PRIMARY KEY, AUTO_INCREMENT
-  - `username`: VARCHAR(255), UNIQUE
-  - `email`: VARCHAR(255), UNIQUE
-  - `password_hash`: VARCHAR(255)
-- **Indexes**:
-  - UNIQUE INDEX on `username`
-  - UNIQUE INDEX on `email`
+**Data Model**
 
-## Test Strategy
+1. **Tables**
+   - **Employee**: `employeeId (VARCHAR PK)`, `name (VARCHAR)`, `leaveBalance JSONB (Map<LeaveType, INTEGER>)`.
+   - **LeaveRequest**: `requestId (VARCHAR PK)`, `employeeId (VARCHAR)`, `leaveType (ENUM)`, `startDate (DATE)`, `endDate (DATE)`, `status (ENUM)`.
 
-### Test Suite: UserRegistrationTests (Java Spring Boot)
+2. **Indexes**
+   - Index on `employeeId` for fast retrieval of leave requests.
 
-#### Test Case: RegisterUserSuccessTest
-- **Purpose**: Validate successful registration
-- **Validates**: FR-001, FR-006, FR-007
-- **Steps**:
-  1. Mock valid input data
-  2. Call POST /api/v1/auth/register
-  3. Assert 201 status and success message
+### Test Strategy
 
-#### Test Case: ValidateUniqueUsernameAndEmailTest
-- **Purpose**: Ensure uniqueness of username and email
-- **Validates**: FR-002, FR-003
-- **Steps**:
-  1. Insert pre-existing user into `users` table
-  2. Attempt registration with the same username/email
-  3. Assert 409 status and error message
+**Test Framework**: Use JUnit and Mockito for unit tests, Spring Boot Test for integration tests.
 
-#### Test Case: ValidatePasswordPolicyTest
-- **Purpose**: Enforce password policy
-- **Validates**: FR-004
-- **Steps**:
-  1. Test with passwords of various formats
-  2. Assert rejection for non-compliant passwords with 400 status
+1. **Test Case: POST /api/v1/leaves with Valid Data**
+   - Confirms processing correct data initializes a valid `LeaveRequest`.
+   - Validates FR-001, FR-002, FR-003 compliance.
 
-### Testing Tools
-- **Java Spring Boot**: JUnit for unit and integration tests, Mockito for mocking
+2. **Test Case: GET /api/v1/leaves/{employeeId}**
+   - Verifies leave history is accurately fetched and matches existing records.
+   - Validates FR-004 and FR-007 compliance.
 
-## Implementation Approach
+3. **Test Case: Insufficient Leave Balance**
+   - Tests if a leave request fails with inadequate balance.
+   - Confirms compliance with FR-006 and handles EC-001.
 
-### Core Implementation Logic
+4. **Integration Test: Policy Engine Validation**
+   - Simulates policy rule applications impacting leave requests.
+   - Validates FR-003 and FR-008 compliance.
 
-#### Class: UserRegistrationController
-- **Method: registerUser**
-  - Accepts `UserRegistrationRequest`
-  - Validates input using `UserValidationService`
-  - Hashes password using `PasswordEncoder`
-  - Persists user to the database via `UserService`
+### Implementation Approach
 
-#### Class: UserService
-- **Method: createUser**
-  - Inserts new `User` into `users` table
-  - Returns user details on success
+**Core Logic**
 
-#### Class: UserValidationService
-- **Method: validateUniqueUsernameAndEmail**
-  - Checks against `users` table for existing records
+1. **Classes and Methods**
 
-#### Class: PasswordEncoder
-- **Method: encodePassword**
-  - Utilizes BCrypt algorithm from Spring Security
+   - **LeaveController**
+     - `submitLeaveRequest()`: Handles POST requests for leave applications.
+     - `getLeaveHistory()`: Retrieves leave history for a specific employee.
+     - `updateLeaveStatus()`: Updates status of the specified leave request.
 
-### Inter-Service Calls and Async Patterns
-- No external service calls or asynchronous patterns required for registration. Direct interaction with MySQL.
+   - **ApplicationService**
+     - `validateLeaveBalance(Employee, LeaveRequest)`: Ensures leave balance suffices.
+     - `enforceCompanyPolicies(LeaveRequest)`: Integrates with Drools to apply rules.
+     - `submitRequest(LeaveRequest)`: Persists valid requests to database.
 
-### Architectural Decision Records (ADRs)
+   - **PolicyEngine**
+     - Utilizes Drools for dynamic policy enforcement in `evaluateLeavePolicy(LeaveRequest)` method.
 
-#### ADR-001: Unique User Constraint in MySQL
-- **Context**: Requirement for unique usernames and emails (FR-002, FR-003)
-- **Decision**: Implemented unique constraints at the database level
-- **Rationale**: Leverages MySQL's capabilities for performance and reliability
-- **Alternatives**: Application-level checks rejected due to inconsistency risks
+**Inter-Service Communication**
+
+- **Async Patterns**
+  - Utilizes RabbitMQ to trigger notifications on request status changes, handling FR-010 in an asynchronous manner.
+
+**Architectural Decision Records (ADRs)**
+
+- **ADR-001**: **Use of Drools for Policy Enforcement**
+  - **Context**: Requires dynamic policy application across diverse leave types.
+  - **Decision**: Use Drools for managing complex business rules.
+  - **Rationale**: Efficiently handles dynamic, evolving policies and supports FR-003 and FR-008.
+  - **Alternatives**: Manually coded rules (Rejected due to lack of flexibility).
+
+- **ADR-002**: **Spring Boot for REST API Implementation**
+  - **Context**: Existing choice of Spring Boot aligns with project stack.
+  - **Decision**: Continue using Spring Boot for REST services.
+  - **Rationale**: Proven efficacy in RESTful API design and integration with other components.
+  - **Alternatives**: .NET Core (Rejected due to consistency with existing services).
 
 ### Simplicity Gate Assessment
-- **Rating**: Appropriate 
-  - Each technical element maps directly to functional requirements or supports core registration process.
-  
+
+- **Appropriate**: The technical elements and design decisions are directly mapped to functional requirements. Every service component is purposed and justified, with no extraneous layers or unused features observed on initial review. 
+
 ### Affected Services and API Changes
-- **Service**: E-commerce Platform Service
-- **API Change**: New POST /api/v1/auth/register endpoint for user registration
 
-### Context
-
-- **Service**: E-commerce Platform Service
-- **Existing Endpoints**: Now includes the new registration endpoint
-- **Functional Requirements Referenced**: FR-001 to FR-009, ensuring comprehensive technical coverage
+- **Service**: Changes will primarily affect the Leave Management Service.
+- **API Changes**: New paths and validations have been added but remain consistent with stated endpoints. Further expansions may require additional routes specifically for policy updates if policies are externally refreshed.

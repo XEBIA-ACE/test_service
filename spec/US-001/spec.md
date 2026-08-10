@@ -1,223 +1,207 @@
-# User Registration
+# Apply for Leave for All Types
 
 | | |
 |---|---|
 | **ID** | US-001 |
-| **Feature** | F-01 — User Registration |
-| **Epic** | EP-001 — User Account Creation |
+| **Feature** | F-01 — Employee Leave Management System |
+| **Epic** | EP-001 — Employee Leave Workflow and Policy Automation |
 | **Status** | Draft |
 | **Date** | 2026-08-10 |
 
 ## Background
 
-Part of feature *User Registration*.
+Part of feature *Employee Leave Management System*.
 
 ## Acceptance Criteria
 
 ### Story
 
-- [ ] Given Enable new users to register an account by submitting the required information.
+- [ ] Given Allows employees to submit leave requests (Annual, Sick, Maternity/Paternity, Emergency, Custom) and view up-to-date leave balances, while enforcing company leave policies and validating balances.
 - [ ] When user interacts
 - [ ] Then requirements are met
 
 ### Epic
 
-- [ ] Given a new user, when they submit the registration form with valid data, then they should receive a confirmation email.
-- [ ] Given a user, when they request password recovery, then they should receive password reset instructions.
+- [ ] Given an employee with available leave balance, when they apply for leave, then the system should allow submission and notify the relevant manager.
+- [ ] Given a leave request, when a manager reviews it, then they can approve or reject with comments and the employee receives an email notification.
+- [ ] Given a department/team calendar, when any member takes approved leave, then their absence is visible in the shared calendar view.
+- [ ] Given company leave policies, when employees accumulate leave, then accrual and carry-forward are calculated automatically.
+- [ ] Given a leave application, when leave balance is insufficient or policy is violated, then the system rejects with a clear message.
 
 ## Proposed Solution
 
 ### Functional Specification
 
-## S-001
+## S-LEAVE-001
 
-### Functional Specification for User Registration
+### Purpose
+This specification defines the required functionality of the Leave Management Service to manage leave applications, enforce company policies, validate leave balances, and provide up-to-date leave information to employees.
 
-#### Purpose
-To specify the requirements for enabling new users to register on the E-commerce Platform Service.
+### Scope
+The specification applies to the Leave Management Service and includes functionalities for applying and managing different types of leave requests, validating leave balances, and enforcing company policies.
 
-#### Scope
-This specification covers the registration process for new users within the E-commerce Platform Service, focusing on collecting and validating user information.
+### Non-Goals
+1. Implementing user authentication flows
+2. Designing notification systems
+3. Handling payroll adjustments
+4. Managing employee personal details outside leave context
+5. Implementing detailed UI/UX specifics
+6. Integrating with external payroll systems
+7. Providing audit logs for management review
+8. Supporting international leave policies 
+9. Creating HR reports
 
-#### Non-Goals
-1. User login functionality
-2. Password recovery process
-3. Shopping cart management
-4. Product browsing
-5. Order placement
-6. Payment processing
-7. User profile updates
-8. Notification preferences
-9. Account deletions
+### Key Entities
+- **Employee**: Contains attributes like `employeeId (String)`, `name (String)`, `leaveBalance (Map<LeaveType, Integer>)`
+- **LeaveRequest**: Attributes include `requestId (String)`, `employeeId (String)`, `leaveType (Enum)`, `startDate (Date)`, `endDate (Date)`, `status (String)`
+- **LeaveType**: Enum values: `Annual`, `Sick`, `Maternity`, `Paternity`, `Emergency`, `Custom`
 
-#### Key Entities
-- **User**: 
-  - Attributes: `username` (String), `email` (String), `password` (String)
-  - Relationships: None
+### Functional Requirements
+- FR-001: The system SHALL allow employees to submit leave requests for all predefined leave types.
+- FR-002: The system MUST validate leave balances before approving a request.
+- FR-003: The system MUST enforce company leave policies during request submission and approval.
+- FR-004: The system SHALL provide up-to-date leave balances to employees.
+- FR-005: The system SHOULD handle validation errors with descriptive feedback.
+- FR-006: The system MUST NOT approve leave requests if leave balances are insufficient.
+- FR-007: The system SHALL allow employees to view their leave request history.
+- FR-008: The system SHALL integrate with the policy engine to apply dynamic leave rules.
+- FR-009: The system SHOULD accommodate custom leave types defined by the enterprise.
+- FR-010: The system MAY trigger notifications upon leave request status changes.
 
-#### Functional Requirements
+### Assumptions Propagation
+- A-001: Leave requests are approved based on existing company policies. (Related: FR-003, FR-008)
+- A-002: Employees' leave balances are updated in real-time. (Related: FR-004)
+- A-003: Custom leave types are permitted within company constraints. (Related: FR-009)
 
-- **FR-001**: The system SHALL allow new users to input `username`, `email`, and `password` during registration.
-- **FR-002**: The system MUST validate that `username` is unique within the system.
-- **FR-003**: The system MUST validate that `email` is in a valid format and unique.
-- **FR-004**: The system SHALL require a `password` with a minimum of 8 characters, at least one uppercase letter, one lowercase letter, and one number.
-- **FR-005**: The system SHALL encrypt the `password` before storing it.
-- **FR-006**: The system MUST create a new user account upon successful validation of inputs.
-- **FR-007**: The system SHALL notify the user of successful registration via confirmation on the user interface.
-- **FR-008**: The system SHALL NOT store plaintext passwords.
-- **FR-009**: The system SHOULD inform the user of any input validation errors with appropriate messages.
+### Success Criteria
+- SC-001: 90% of leave requests are validated successfully within 5 seconds.
+- SC-002: Leave balance information must be updated and correct in at least 99% of all queries.
+- SC-003: At least 95% of submitted requests compliant with policies must receive approval.
 
-#### Assumptions Propagation
-- **A-001**: Assume new users have not interacted with the system before. Affects: FR-002, FR-003.
+### Priority Levels
+- P1: FR-001, FR-002, FR-003, FR-004
+- P2: FR-005, FR-006, FR-007, FR-008
+- P3: FR-009, FR-010
 
-#### Success Criteria
-- **SC-001**: Registration success rate must be at least 95%.
-- **SC-002**: User receives feedback on input validation errors in less than 2 seconds.
+### Edge Cases
+- EC-001: Given an employee request, when the balance is negative, then deny with a message explaining insufficient leave.
+- EC-002: Given a custom leave type request, when no policy exists, then reject and inform policy absence.
+- EC-003: Given a duplicate request submission, when already pending, then combine or cancel the subsequent request.
 
-#### Priority Levels
-- **P1**: FR-001, FR-006, FR-007
-- **P2**: FR-002, FR-003, FR-004, FR-005, FR-009
-- **P3**: No requirements in this category as all relevant to user outcomes and core functionality
+### Independent Testability
+- Preconditions: Employee logged in, leave balance known, policies loaded
+- Action: Employee submits a leave request
+- Outcome: System processes and gives feedback on request submission
 
-#### Edge Cases
-- **EC-001**: Given a user attempts to register with an email already in use, when the registration form is submitted, then the system should display a specific error message about email duplication.
-- **EC-002**: Given a user inputs a password with only lowercase letters, when the registration form is submitted, then the system should reject the registration due to password policy violation.
-- **EC-003**: Given a user inputs an invalid email format, when the registration form is submitted, then the system should reject it and prompt the user to correct the email format.
-
-#### Independent Testability
-- **Minimum Viable Test Scenario**:
-  - Preconditions: No prior account with the provided `email` or `username`, client connected to the registration interface.
-  - User Action: Enter valid `username`, `email`, and `password`, then submit the registration form.
-  - Outcome: User receives a registration success message on the screen.
-
-#### Separation of Concerns
-The specification addresses the behavior necessary for effective user registration, focusing purely on user interaction and business rules for information validation without implementation or system integration details.
+### Separation of Concerns
+The functional specification focuses on what the system does concerning employee leave management without detailing technical implementation specifics like HTTP specifics or database interactions. Integration points involve coordination with the policy engine to dynamically apply leave rules.
 
 ### Technical Design
 
-## S-001
+## S-LEAVE-001
 
-# Technical Design Specification for User Registration in the E-commerce Platform Service
+### Contracts & Interfaces
 
-## Contracts & Interfaces
+**API Contracts**
 
-### API Contracts
+1. **POST /api/v1/leaves**
+   - **Request**: Contains `employeeId`, `leaveType`, `startDate`, `endDate`.
+   - **Response**: Provides `requestId`, `status`, and `message`.
+   - **Validation**: Checks leave balance and policy compliance.
 
-#### Endpoint: POST /api/v1/auth/register
-- **Description**: Registers a new user account.
-- **Request Body**: 
-  - `username`: String (required)
-  - `email`: String (required, valid email format)
-  - `password`: String (required, must satisfy password policy)
-- **Response**:
-  - **Success (201 Created)**: 
-    - Body: `{ "message": "Registration successful" }`
-  - **Error (400 Bad Request)**: 
-    - Body: `{ "error": "Validation errors" }`
-  - **Error (409 Conflict)**: 
-    - Body: `{ "error": "Username or email already exists" }`
+2. **GET /api/v1/leaves/{employeeId}**
+   - **Response**: Array of `LeaveRequest`, each containing `requestId`, `leaveType`, `startDate`, `endDate`, `status`.
+   - **Validation**: Confirms valid `employeeId`.
 
-### Data Model Changes
+3. **PUT /api/v1/leaves/{leaveId}**
+   - **Request**: Contains status changes, if applicable.
+   - **Response**: Confirms status update or provides error message.
 
-#### Users Table (MySQL)
-- **Table Name**: `users`
-- **Columns**:
-  - `id`: PRIMARY KEY, AUTO_INCREMENT
-  - `username`: VARCHAR(255), UNIQUE
-  - `email`: VARCHAR(255), UNIQUE
-  - `password_hash`: VARCHAR(255)
-- **Indexes**:
-  - UNIQUE INDEX on `username`
-  - UNIQUE INDEX on `email`
+**Data Model**
 
-## Test Strategy
+1. **Tables**
+   - **Employee**: `employeeId (VARCHAR PK)`, `name (VARCHAR)`, `leaveBalance JSONB (Map<LeaveType, INTEGER>)`.
+   - **LeaveRequest**: `requestId (VARCHAR PK)`, `employeeId (VARCHAR)`, `leaveType (ENUM)`, `startDate (DATE)`, `endDate (DATE)`, `status (ENUM)`.
 
-### Test Suite: UserRegistrationTests (Java Spring Boot)
+2. **Indexes**
+   - Index on `employeeId` for fast retrieval of leave requests.
 
-#### Test Case: RegisterUserSuccessTest
-- **Purpose**: Validate successful registration
-- **Validates**: FR-001, FR-006, FR-007
-- **Steps**:
-  1. Mock valid input data
-  2. Call POST /api/v1/auth/register
-  3. Assert 201 status and success message
+### Test Strategy
 
-#### Test Case: ValidateUniqueUsernameAndEmailTest
-- **Purpose**: Ensure uniqueness of username and email
-- **Validates**: FR-002, FR-003
-- **Steps**:
-  1. Insert pre-existing user into `users` table
-  2. Attempt registration with the same username/email
-  3. Assert 409 status and error message
+**Test Framework**: Use JUnit and Mockito for unit tests, Spring Boot Test for integration tests.
 
-#### Test Case: ValidatePasswordPolicyTest
-- **Purpose**: Enforce password policy
-- **Validates**: FR-004
-- **Steps**:
-  1. Test with passwords of various formats
-  2. Assert rejection for non-compliant passwords with 400 status
+1. **Test Case: POST /api/v1/leaves with Valid Data**
+   - Confirms processing correct data initializes a valid `LeaveRequest`.
+   - Validates FR-001, FR-002, FR-003 compliance.
 
-### Testing Tools
-- **Java Spring Boot**: JUnit for unit and integration tests, Mockito for mocking
+2. **Test Case: GET /api/v1/leaves/{employeeId}**
+   - Verifies leave history is accurately fetched and matches existing records.
+   - Validates FR-004 and FR-007 compliance.
 
-## Implementation Approach
+3. **Test Case: Insufficient Leave Balance**
+   - Tests if a leave request fails with inadequate balance.
+   - Confirms compliance with FR-006 and handles EC-001.
 
-### Core Implementation Logic
+4. **Integration Test: Policy Engine Validation**
+   - Simulates policy rule applications impacting leave requests.
+   - Validates FR-003 and FR-008 compliance.
 
-#### Class: UserRegistrationController
-- **Method: registerUser**
-  - Accepts `UserRegistrationRequest`
-  - Validates input using `UserValidationService`
-  - Hashes password using `PasswordEncoder`
-  - Persists user to the database via `UserService`
+### Implementation Approach
 
-#### Class: UserService
-- **Method: createUser**
-  - Inserts new `User` into `users` table
-  - Returns user details on success
+**Core Logic**
 
-#### Class: UserValidationService
-- **Method: validateUniqueUsernameAndEmail**
-  - Checks against `users` table for existing records
+1. **Classes and Methods**
 
-#### Class: PasswordEncoder
-- **Method: encodePassword**
-  - Utilizes BCrypt algorithm from Spring Security
+   - **LeaveController**
+     - `submitLeaveRequest()`: Handles POST requests for leave applications.
+     - `getLeaveHistory()`: Retrieves leave history for a specific employee.
+     - `updateLeaveStatus()`: Updates status of the specified leave request.
 
-### Inter-Service Calls and Async Patterns
-- No external service calls or asynchronous patterns required for registration. Direct interaction with MySQL.
+   - **ApplicationService**
+     - `validateLeaveBalance(Employee, LeaveRequest)`: Ensures leave balance suffices.
+     - `enforceCompanyPolicies(LeaveRequest)`: Integrates with Drools to apply rules.
+     - `submitRequest(LeaveRequest)`: Persists valid requests to database.
 
-### Architectural Decision Records (ADRs)
+   - **PolicyEngine**
+     - Utilizes Drools for dynamic policy enforcement in `evaluateLeavePolicy(LeaveRequest)` method.
 
-#### ADR-001: Unique User Constraint in MySQL
-- **Context**: Requirement for unique usernames and emails (FR-002, FR-003)
-- **Decision**: Implemented unique constraints at the database level
-- **Rationale**: Leverages MySQL's capabilities for performance and reliability
-- **Alternatives**: Application-level checks rejected due to inconsistency risks
+**Inter-Service Communication**
+
+- **Async Patterns**
+  - Utilizes RabbitMQ to trigger notifications on request status changes, handling FR-010 in an asynchronous manner.
+
+**Architectural Decision Records (ADRs)**
+
+- **ADR-001**: **Use of Drools for Policy Enforcement**
+  - **Context**: Requires dynamic policy application across diverse leave types.
+  - **Decision**: Use Drools for managing complex business rules.
+  - **Rationale**: Efficiently handles dynamic, evolving policies and supports FR-003 and FR-008.
+  - **Alternatives**: Manually coded rules (Rejected due to lack of flexibility).
+
+- **ADR-002**: **Spring Boot for REST API Implementation**
+  - **Context**: Existing choice of Spring Boot aligns with project stack.
+  - **Decision**: Continue using Spring Boot for REST services.
+  - **Rationale**: Proven efficacy in RESTful API design and integration with other components.
+  - **Alternatives**: .NET Core (Rejected due to consistency with existing services).
 
 ### Simplicity Gate Assessment
-- **Rating**: Appropriate 
-  - Each technical element maps directly to functional requirements or supports core registration process.
-  
+
+- **Appropriate**: The technical elements and design decisions are directly mapped to functional requirements. Every service component is purposed and justified, with no extraneous layers or unused features observed on initial review. 
+
 ### Affected Services and API Changes
-- **Service**: E-commerce Platform Service
-- **API Change**: New POST /api/v1/auth/register endpoint for user registration
 
-### Context
-
-- **Service**: E-commerce Platform Service
-- **Existing Endpoints**: Now includes the new registration endpoint
-- **Functional Requirements Referenced**: FR-001 to FR-009, ensuring comprehensive technical coverage
+- **Service**: Changes will primarily affect the Leave Management Service.
+- **API Changes**: New paths and validations have been added but remain consistent with stated endpoints. Further expansions may require additional routes specifically for policy updates if policies are externally refreshed.
 
 ## Affected Services
 
-- `S-001`
+- `S-LEAVE-001`
 
 ## API Changes
 
 | Service | Endpoint | Method | Change |
 |---------|----------|--------|--------|
-| `S-001` | `/api/v1/auth/register` | POST | Enhancement |
+| `S-LEAVE-001` | `/api/v1/leaves` | POST | Enhancement |
 
 ## Open Questions / Gaps
 
