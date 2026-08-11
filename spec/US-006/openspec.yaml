@@ -1,0 +1,132 @@
+openspec: '1.0'
+story:
+  id: US-006
+  title: Multi-Factor Authentication Configuration
+  description: Allow IT administrators to enforce multi-factor authentication (MFA)
+    for enhanced security measures.
+  feature:
+    id: F-01
+    title: User Login
+  epic:
+    id: EP-001
+    title: User Credential Entry and Validation
+  status: draft
+functional_requirement:
+  description: "## S-01\n\n### Purpose\n\nThe purpose of this specification is to\
+    \ define the requirements for enabling IT administrators to enforce multi-factor\
+    \ authentication (MFA) through the User Management Service for enhanced security.\n\
+    \n### Scope\n\nThis specification covers the implementation of MFA enforcement\
+    \ capabilities within the User Management Service, impacting user authentication\
+    \ processes through the Auth Controller.\n\n### Non-Goals\n\n1. Define MFA methods\
+    \ other than those required for authentication.\n2. Modify existing user profile\
+    \ management functions.\n3. Implement custom OAuth 2.0 providers.\n4. Change non-authentication\
+    \ related endpoints.\n5. Provide front-end interfaces.\n6. Integrate with third-party\
+    \ MFA providers.\n7. Specify data encryption methods.\n8. Modify PostgreSQL schema.\n\
+    9. Define OAuth 2.0 scopes.\n10. Update user role permissions unrelated to authentication.\n\
+    \n### Key Entities\n\n- **User**: \n  - Attributes: userId (String), username\
+    \ (String), email (String), mfaEnabled (Boolean)\n  - Relationships: Relates to\
+    \ Auth Sessions (1-to-Many)\n- **Auth Session**:\n  - Attributes: sessionId (String),\
+    \ userId (String), mfaStatus (String)\n  - Relationships: Belongs to User (Many-to-1)\n\
+    \n### Functional Requirements\n\n- **FR-001**: User Management Service MUST allow\
+    \ IT administrators to enable MFA for specific users.\n- **FR-002**: User Management\
+    \ Service MUST prompt users to configure MFA upon next login after it is mandated.\n\
+    - **FR-003**: User Management Service SHALL validate each MFA attempt before granting\
+    \ access.\n- **FR-004**: User Management Service MUST log all MFA-related events\
+    \ for auditing purposes.\n- **FR-005**: User Management Service SHALL provide\
+    \ error feedback to users upon MFA failure.\n- **FR-006**: User Management Service\
+    \ SHOULD allow IT administrators to disable MFA for troubleshooting purposes.\n\
+    \n### Assumptions\n\n- **A-001**: All users have valid email addresses registered.\
+    \ (Affects FR-001, FR-002)\n\n### Success Criteria\n\n- **SC-001**: 90% of users\
+    \ mandated for MFA configure it successfully within the first login attempt.\n\
+    - **SC-002**: 100% of MFA events are logged in the audit trail.\n  \n### Priority\
+    \ Levels\n\n- **P1**: FR-001, FR-002, FR-003\n- **P2**: FR-004, FR-005\n- **P3**:\
+    \ FR-006\n\n### Edge Cases\n\n- **EC-001**: Given MFA is enabled, When the user\
+    \ has no access to their registered email, Then an alternative method should be\
+    \ provided to reset MFA.\n- **EC-002**: Given a system outage, When a user attempts\
+    \ MFA, Then the system must queue the request for processing once restored.\n\
+    - **EC-003**: Given an expired MFA token, When the user attempts to use it, Then\
+    \ the system must reject the login attempt and prompt to resend.\n- **EC-004**:\
+    \ Given a user opts out temporarily, When attempting to log in, Then the system\
+    \ should notify the administrator.\n\n### Independent Testability\n\n**Preconditions**:\
+    \ \n1. MFA is enabled for user.\n2. User has a registered email.\n3. User attempts\
+    \ to log in.\n\n**Action**: User completes MFA step.\n\n**Outcome**: User successfully\
+    \ accesses the system with MFA logged in audit records. \n\n### Separation of\
+    \ Concerns\n\nThis specification describes the enablement and enforcement of MFA\
+    \ for user access, focusing on capabilities such as prompting users, validating\
+    \ MFA steps, and logging events. No details on HTTP responses, service paths,\
+    \ or database changes are included. Integration with other services will focus\
+    \ on communication flows necessary for MFA enforcement without specifying technology-specific\
+    \ implementations."
+  acceptance_criteria:
+  - given_when_then: Given Allow IT administrators to enforce multi-factor authentication
+      (MFA) for enhanced security measures.
+  - given_when_then: When user interacts
+  - given_when_then: Then requirements are met
+  epic_acceptance_criteria:
+  - given_when_then: Given a valid username and password, when submitted, then login
+      is successful
+  - given_when_then: Given invalid credentials, when submitted, then error message
+      is displayed
+  - given_when_then: Given multiple failed attempts, then account is locked after
+      the threshold
+  - given_when_then: Given a configured MFA, when entered correctly, then access is
+      granted
+technical_design:
+  description: "## S-01\n\n### Technical Design Specification for MFA Enforcement\n\
+    \n#### Contracts & Interfaces\n\n1. **API Changes**:\n    - **POST /api/v1/auth/mfa/enable**:\
+    \ Enables MFA for a user.\n        - **Request Body**: `{ \"userId\": String,\
+    \ \"enable\": Boolean }`\n        - **Response**: `200 OK` on success, `400 Bad\
+    \ Request` on validation error.\n    - **POST /api/v1/auth/mfa/validate**: Validates\
+    \ MFA token during login.\n        - **Request Body**: `{ \"userId\": String,\
+    \ \"token\": String }`\n        - **Response**: `200 OK` on success, `401 Unauthorized`\
+    \ on invalid token.\n    - **POST /api/v1/logs/mfa**: Logs MFA events for auditing.\n\
+    \        - **Request Body**: `{ \"eventType\": String, \"userId\": String, \"\
+    timestamp\": Long }`\n        - **Response**: `202 Accepted`\n\n#### Test Strategy\n\
+    \n1. **JUnit** for Java components:\n    - Test `enableMFA()` ensuring it updates\
+    \ `mfaEnabled` field in database.\n    - Validate `validateMFAToken()` correctly\
+    \ identifies valid/invalid tokens.\n\n2. **Mockito** for mocking database interactions\
+    \ and verifying log calls.\n\n3. **Supertest** for Node.js API:\n    - Test authentication\
+    \ flow through `/api/v1/auth/login` when MFA is enabled.\n    - Check `/api/v1/auth/mfa/validate`\
+    \ response to valid and invalid tokens.\n\n#### Implementation Approach\n\n1.\
+    \ **Core Implementation Logic**:\n\n   - **Java Classes**:\n     - `MFAService`:\
+    \ Handles enabling/disabling MFA and validating tokens.\n       - `enableMFA(String\
+    \ userId, boolean enable)`: Updates user `mfaEnabled` status.\n       - `validateMFAToken(String\
+    \ userId, String token)`: Validates the provided token.\n     \n   - **Spring\
+    \ Security**:\n     - Add a filter to intercept `/api/v1/auth/login` requests,\
+    \ checking `mfaEnabled`.\n     - If `mfaEnabled`, redirect to `/api/v1/auth/mfa/validate`.\n\
+    \n   - **Database**:\n     - **Tables**: No changes to existing tables allowed\
+    \ as per requirement.\n     - Use existing attributes `mfaEnabled` in User for\
+    \ status check and `mfaStatus` in Auth Session for logging purposes.\n\n   - **Auditing**:\n\
+    \     - Log all MFA events by calling the internal `/api/v1/logs/mfa` endpoint\
+    \ using a REST client within Java services.\n\n2. **Inter-Service Calls**:\n \
+    \  - Use async pattern with Spring's `@Async` annotation for logging MFA events.\n\
+    \   - Implement retries for failed log submissions to ensure robustness against\
+    \ transient network failures.\n\n#### Architectural Decision Records\n\n- **ADR-001**:\
+    \ Utilizing Spring Security for MFA validation\n  - **Context**: Need secure and\
+    \ seamless integration for MFA validation.\n  - **Decision**: Use Spring Security\
+    \ for handling MFA hooks and filters.\n  - **Rationale**: Native integration with\
+    \ existing security configuration.\n  - **Alternative**: Custom middleware rejected\
+    \ due to maintenance overhead.\n\n- **ADR-002**: Using audit endpoint for logging\n\
+    \  - **Context**: Log MFA-related events as per compliance needs.\n  - **Decision**:\
+    \ Implement a REST endpoint to centralize logging.\n  - **Rationale**: Consistency\
+    \ with existing logging strategy.\n  - **Alternative**: Direct DB logging rejected\
+    \ for lack of decoupling.\n\n#### Simplicity Gate Assessment\n\n- **Appropriate**:\
+    \ Each technical element directly maps to an FR.\n- **Potentially Over-engineered**:\
+    \ No unnecessary abstractions or elements identified.\n- **Under-specified**:\
+    \ No FRs were discovered lacking technical coverage.\n\n#### Affected Services\
+    \ and API Changes\n\n- **User Management Service**: Modified to enforce MFA.\n\
+    - **API Changes**:\n  - **POST /api/v1/auth/mfa/enable**: New endpoint to manage\
+    \ user MFA status.\n  - **POST /api/v1/auth/mfa/validate**: New endpoint for MFA\
+    \ token validation."
+  affected_services:
+  - id: S-01
+  api_changes:
+  - service: S-01
+    endpoint: /api/v1/auth/mfa/setup
+    method: POST
+    change_type: create
+  - service: S-01
+    endpoint: /api/v1/auth/mfa/verify
+    method: POST
+    change_type: create
+gaps: []
