@@ -1,86 +1,93 @@
-## S-001
+## S-01
 
-## Contracts & Interfaces
+### Contracts & Interfaces
 
-### API Contracts
-#### POST /api/v1/users/verification
-- **Request Payload**: `{ "email": "string" }`
-- **Response 200**: Verification email successfully resent.
-- **Response 400**: Invalid email address.
-- **Response 404**: User not found.
+**API Contract Changes**:
 
-### Data Schemas
-#### MySQL Table: Users
-- Modify existing:
-  - **Columns**: 
-    - `email` (VARCHAR)
-    - `isVerified` (BOOLEAN)
+1. **Endpoint**: PUT `/api/v1/profile`
+   - **Request Body**:
+     - `name`: string
+     - `email`: string
+     - `password`: string
+   - **Response**:
+     - **Success**: 200 OK
+       - Body: `{ "message": "Profile updated successfully" }`
+     - **Error**: 400 Bad Request
+       - Body: `{ "errors": [ { "field": "<field_name>", "message": "<validation_error>" } ] }`
 
-#### New MySQL Table: VerificationTokens
-- **Columns**:
-  - `token` (VARCHAR, PRIMARY KEY)
-  - `expiryDate` (DATETIME, INDEX)
-  - `userEmail` (VARCHAR, FOREIGN KEY references Users.email)
+2. **Data Model**:
+   - **Table**: `users`
+     - **Columns**:
+       - `id`: BIGINT
+       - `name`: VARCHAR
+       - `email`: VARCHAR (unique constraint)
+       - `password`: VARCHAR
+     - **Indexes**:
+       - Index on `email` for fast lookup during email validation
 
-## Test Strategy
+### Test Strategy
 
-### Test Cases
+1. **Test Suite**: API Contract Validation
+   - **Framework**: Jest, Supertest for Node.js endpoints
+   - **Tests**:
+     - Validate successful profile update for valid input (FR-001 to FR-004)
+     - Check for 400 error with detailed field-level validation errors on incorrect input (FR-006)
+     - Ensure transaction atomicity with no partial updates (FR-007)
 
-#### API Endpoint Tests
-- **Test POST /api/v1/users/verification**:
-  - Validate 200 response for successful email resent (`FR-005`).
-  - Validate 400 response for invalid email formats.
-  - Validate 404 response for non-existent users.
+2. **Test Cases**:
+   - Test updating `name`, `email`, and `password` together and individually.
+   - Email update rejection if duplicate exists (FR-003, EC-002).
+   - Password complexity and reuse validation (FR-004, EC-003).
 
-#### Token Validation Tests
-- Ensure tokens are uniquely generated (`FR-001`, `FR-006`).
-- Confirm expiry works correctly after 24 hours (`A-002`, `FR-003`).
-- Ensure token invalidation post-verification (`FR-006`).
+### Implementation Approach
 
-#### Email Verification Logic Tests
-- Update `isVerified` to true post-successful verification (`FR-004`).
+**Core Implementation Logic**:
 
-**Test Framework**: JUnit for Java-based components, Mockito for mocks. Supertest for any Node.js endpoints. MySQL test containers are used for integration tests.
+1. **Node.js Profile Controller**:
+   - Class: `ProfileController`
+   - Method: `updateProfile()`:
+     - Validate request data against criteria (name, email uniqueness, password complexity).
+     - Use `Service` class to handle logic and database transactions.
 
-## Implementation Approach
+2. **Java UserService**:
+   - Class: `UserService`
+   - Methods:
+     - `validateEmailUniqueness()`: Ensures unique email constraint.
+     - `validatePasswordComplexity()`: Enforces password rules.
+     - `updateUserProfile()`: Handles main update logic ensuring atomicity.
 
-### Core Implementation Logic
+3. **Transaction Management**:
+   - Use PostgreSQL transaction management to ensure atomic operations.
+   - Wrap update in a transaction block to rollback in case of error.
 
-#### Email Verification Process
-- **Class `UserService`**:
-  - Method `generateVerificationToken(String email)`: Creates and stores a token for a given email. [FR-001]
-  - Method `sendVerificationEmail(String email)`: Initiates email sending with verification link. [FR-002]
+4. **Inter-Process Communication**:
+   - Use internal calls between Node.js Express controller and Java service layer.
+   - Implement secure communication using OAuth 2.0 for service authentication.
 
-- **Class `VerificationService`**:
-  - Method `validateToken(String token)`: Checks token validity and expiry. [FR-003, FR-006]
-  - Method `verifyUserEmail(String token)`: Marks user as verified if token is valid. [FR-004]
+5. **Logging**:
+   - Log all update attempts for auditing. Use a logging framework like Log4j in Java for structured logs.
 
-- **Class `ResendVerificationService`**:
-  - Method `resendVerificationEmail(String email)`: Handles resend request, generating a new token if needed. [FR-005]
+### Architectural Decision Records (ADRs)
 
-### Inter-service Calls and Async Patterns
-- Email sending MUST use an asynchronous event-driven pattern to offload processing and ensure responsiveness. Spring's `@Async` or message queuing MAY be used.
+- **ADR-001**: Use of Node.js for API Layer
+  - Context: User Management API endpoints were dynamically handled.
+  - Decision: Use Node.js for API and Java for service logic.
+  - Rationale: Leverage existing Node.js setup for API handling.
+  - Alternative: Pure Java solution, rejected for existing Node.js infrastructure.
 
-### ADRs
-
-#### ADR-001: Use of MySQL for Verification Token Storage
-- **Context**: Need for persistence of verification tokens.
-- **Decision**: Use MySQL due to existing integration in the service.
-- **Rationale**: Consistency and simplicity, leveraging existing schema.
-- **Alternative**: MongoDB was rejected due to increased complexity without matching benefit.
-
-#### ADR-002: Asynchronous Email Dispatching
-- **Context**: Ensuring immediate registration flow and non-blocking operations.
-- **Decision**: Use asynchronous task execution via Spring's `@Async`.
-- **Rationale**: Improved user experience and service scalability.
-- **Alternative**: Synchronous emails; rejected due to potential latency issues.
+- **ADR-002**: PostgreSQL Transactions for atomicity
+  - Context: Atomic profile updates were necessary per FR-007.
+  - Decision: Use PostgreSQL transactions to ensure an all-or-nothing update.
+  - Rationale: Ensures updates are fully applied or completely rolled back.
 
 ### Simplicity Gate Assessment
-- **Appropriate**: All technical components map clearly to functional requirements. No unnecessary abstraction or activity identified.
-  
-### Affected Services and API Changes
-- **Service**: E-commerce Platform Service
-- **API Changes**: Addition of POST /api/v1/users/verification for resending verification emails. Adjusted user verification logic, no existing service disruptions.
 
-### Context
-The design integrates seamlessly into the current architecture, leveraging both Java Spring Boot and Node.js where applicable, harmonizing with existing database schemas, and ensuring compliance and performance criteria are robustly met.
+- **Rating**: appropriate
+  - Each technical element maps to corresponding functional requirements (FR-001 to FR-008).
+  - Existing architecture leveraged to its full extent for new requirements.
+
+### Affected Services and API Changes
+
+- **Affected Service**: User Management Service
+- **API Changes**:
+  - PUT `/api/v1/profile`: Enhanced endpoint to support full updates with new contracts.

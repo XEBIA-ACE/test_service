@@ -1,60 +1,66 @@
-## S-001
+## S-01
 
 ### Purpose
-This specification defines how the E-commerce Platform Service verifies user email addresses upon registration to ensure data integrity and account security.
+The specification defines how the User Management Service SHALL allow users to update their profile information, fulfilling user story US-002.
 
 ### Scope
-This specification encompasses sending a verification link to a user's email and validating the email upon registration within the E-commerce Platform Service.
+This specification covers the User Management Service's capability to modify user profiles, specifically the update of name, email, and password fields.
 
 ### Non-Goals
-1. Handling registration form submissions
-2. User authentication post-registration
-3. Password recovery processes
-4. Spam protection measures
-5. Email delivery optimization
-6. User interface design for registration
-7. Interaction with third-party email providers
-8. Social login verification
-9. Shopping cart functionality
-10. Profile management services
+1. Implementing authentication mechanisms
+2. User registration processes
+3. Profile picture management
+4. Two-factor authentication setup
+5. Email verification or notification sending
+6. Account deletion
+7. Batch processing of profile updates
+8. Role management or permissions
+9. Integration with third-party profile services
+10. User preferences or settings adjustment
 
 ### Key Entities
-- **User**: Attributes include `email` (String), `isVerified` (Boolean)
-- **VerificationToken**: Attributes include `token` (String), `expiryDate` (Date), `userEmail` (String)
+- **User**: Represents an account holder
+  - Attributes:
+    - `name`: string
+    - `email`: string
+    - `password`: string
+  - Relationships:
+    - None specified
 
 ### Functional Requirements
-- FR-001: The system SHALL generate a unique verification token upon user registration.
-- FR-002: The system MUST send a verification email containing the verification link to the newly registered user's email address.
-- FR-003: The system SHALL require that the verification token is valid and not expired when the user clicks the verification link.
-- FR-004: The system MUST update the user's status to verified upon successful verification of the email address.
-- FR-005: The system SHOULD resend the verification email if the user requests it through the registration interface.
-- FR-006: The system SHALL invalidate the token once it has been used for verification or has expired.
+- **FR-001**: The User Management Service MUST allow users to retrieve their current profile information for viewing and editing.
+- **FR-002**: The User Management Service SHALL enable users to update their name in their profile.
+- **FR-003**: The User Management Service SHALL allow users to change their email, ensuring the new email is not already in use by another account.
+- **FR-004**: The User Management Service SHALL enable users to update their password, requiring the new password to meet predefined complexity rules.
+- **FR-005**: The User Management Service MUST validate that all required fields are present and correctly formatted before proceeding with updates.
+- **FR-006**: If a profile update fails, the User Management Service SHALL provide an error message explaining which fields need correction or why the update was rejected.
+- **FR-007**: The User Management Service SHOULD ensure all profile update transactions are secure and atomic, preventing partial updates.
+- **FR-008**: The User Management Service MAY log profile change attempts for audit purposes.
 
 ### Assumptions Propagation
-- A-001: Verification emails will be sent immediately upon user registration.
-  - Cross-reference: FR-001, FR-002
-- A-002: Verification tokens are valid for 24 hours.
-  - Cross-reference: FR-003, FR-006
-- A-003: Users can request a resend of the verification email.
-  - Cross-reference: FR-005
+- **A-001**: Users are authenticated before accessing profile updates (FR-001 to FR-008).
+- **A-002**: Only the authenticated user can update their profile information (FR-002 to FR-004).
 
 ### Success Criteria
-- SC-001: Email verification link delivery success rate must be at least 95%.
-- SC-002: User verification status accuracy equals 100% post-verification.
-- SC-003: Resend request handling response time is less than 2 seconds.
+- **SC-001**: Profile updates succeed at least 95% of the time under normal conditions.
+- **SC-002**: Fields rejected due to validation errors MUST be accurately identified in responses 100% of the time.
 
 ### Priority Levels
-- P1: FR-002, FR-004
-- P2: FR-001, FR-003, FR-005
-- P3: FR-006
+- **P1**: FR-001, FR-002, FR-003, FR-004 (Profile updates)
+- **P2**: FR-005, FR-006, FR-007 (Validation and error handling)
+- **P3**: FR-008 (Audit logging)
 
 ### Edge Cases
-- EC-001: Given a user with a non-verified email, when registration is completed without an available email server, then an error message shall inform the user and retry logic shall be initiated.
-- EC-002: Given an expired verification token, when a user clicks the verification link, then an error shall be displayed suggesting the resend option.
-- EC-003: Given a successfully verified email, when the verification link is clicked again, then the user should be informed that their email has already been verified.
-- EC-004: Given an incorrect or malformed token, when a user clicks an invalid verification link, then an error message should be displayed, and manual support escalation should be suggested.
+- **EC-001**: Given a valid update request missing a field When processed Then the system responds with specific field validation errors.
+- **EC-002**: Given a profile update with a duplicate email When attempted Then the system rejects the update and notifies the user.
+- **EC-003**: Given a password change where the old password is reused When processed Then the system rejects the update due to insufficient complexity change.
 
 ### Independent Testability
-- Preconditions: User registration is completed, email server is operational.
-- User Action: User clicks the verification link in the email.
-- Observable Outcome: User's email status updates to verified successfully.
+Preconditions: 
+1. User is authenticated and authorized.
+2. User is on the profile settings page.
+User Action: Request to update profile details.
+Outcome: System updates only if all validations pass successfully.
+
+### Separation of Concerns
+This specification strictly defines the operational behavior of the User Management Service in handling profile updates. It does not include technical details such as endpoint configurations or internal data structures. All external integration points include logical roles without reference to specific products or technologies.

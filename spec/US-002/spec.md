@@ -1,194 +1,207 @@
-# Email Verification
+# Update User Profile Information
 
 | | |
 |---|---|
 | **ID** | US-002 |
-| **Feature** | F-01 — User Registration |
-| **Epic** | EP-001 — User Account Creation |
+| **Feature** | F-02 — Profile Management |
+| **Epic** | EP-001 — User Profile Creation and Update |
 | **Status** | Draft |
-| **Date** | 2026-08-10 |
+| **Date** | 2026-08-11 |
 
 ## Background
 
-Part of feature *User Registration*.
+Part of feature *Profile Management*.
 
 ## Acceptance Criteria
 
 ### Story
 
-- [ ] Given Send a verification link to the user's email upon registration to verify the email address.
+- [ ] Given Enable users to modify their existing profile details such as name, email, and password through their account settings.
 - [ ] When user interacts
 - [ ] Then requirements are met
 
 ### Epic
 
-- [ ] Given a new user, when they submit the registration form with valid data, then they should receive a confirmation email.
-- [ ] Given a user, when they request password recovery, then they should receive password reset instructions.
+- [ ] Given a user navigates to the profile section, when they enter valid information, then the profile should save successfully.
+- [ ] Given a profile is incomplete, when a user logs in, then they are notified about the incomplete profile fields.
+- [ ] Given an administrator needs to view user profiles, when they access the admin panel, then they can see the list of all profiles.
 
 ## Proposed Solution
 
 ### Functional Specification
 
-## S-001
+## S-01
 
 ### Purpose
-This specification defines how the E-commerce Platform Service verifies user email addresses upon registration to ensure data integrity and account security.
+The specification defines how the User Management Service SHALL allow users to update their profile information, fulfilling user story US-002.
 
 ### Scope
-This specification encompasses sending a verification link to a user's email and validating the email upon registration within the E-commerce Platform Service.
+This specification covers the User Management Service's capability to modify user profiles, specifically the update of name, email, and password fields.
 
 ### Non-Goals
-1. Handling registration form submissions
-2. User authentication post-registration
-3. Password recovery processes
-4. Spam protection measures
-5. Email delivery optimization
-6. User interface design for registration
-7. Interaction with third-party email providers
-8. Social login verification
-9. Shopping cart functionality
-10. Profile management services
+1. Implementing authentication mechanisms
+2. User registration processes
+3. Profile picture management
+4. Two-factor authentication setup
+5. Email verification or notification sending
+6. Account deletion
+7. Batch processing of profile updates
+8. Role management or permissions
+9. Integration with third-party profile services
+10. User preferences or settings adjustment
 
 ### Key Entities
-- **User**: Attributes include `email` (String), `isVerified` (Boolean)
-- **VerificationToken**: Attributes include `token` (String), `expiryDate` (Date), `userEmail` (String)
+- **User**: Represents an account holder
+  - Attributes:
+    - `name`: string
+    - `email`: string
+    - `password`: string
+  - Relationships:
+    - None specified
 
 ### Functional Requirements
-- FR-001: The system SHALL generate a unique verification token upon user registration.
-- FR-002: The system MUST send a verification email containing the verification link to the newly registered user's email address.
-- FR-003: The system SHALL require that the verification token is valid and not expired when the user clicks the verification link.
-- FR-004: The system MUST update the user's status to verified upon successful verification of the email address.
-- FR-005: The system SHOULD resend the verification email if the user requests it through the registration interface.
-- FR-006: The system SHALL invalidate the token once it has been used for verification or has expired.
+- **FR-001**: The User Management Service MUST allow users to retrieve their current profile information for viewing and editing.
+- **FR-002**: The User Management Service SHALL enable users to update their name in their profile.
+- **FR-003**: The User Management Service SHALL allow users to change their email, ensuring the new email is not already in use by another account.
+- **FR-004**: The User Management Service SHALL enable users to update their password, requiring the new password to meet predefined complexity rules.
+- **FR-005**: The User Management Service MUST validate that all required fields are present and correctly formatted before proceeding with updates.
+- **FR-006**: If a profile update fails, the User Management Service SHALL provide an error message explaining which fields need correction or why the update was rejected.
+- **FR-007**: The User Management Service SHOULD ensure all profile update transactions are secure and atomic, preventing partial updates.
+- **FR-008**: The User Management Service MAY log profile change attempts for audit purposes.
 
 ### Assumptions Propagation
-- A-001: Verification emails will be sent immediately upon user registration.
-  - Cross-reference: FR-001, FR-002
-- A-002: Verification tokens are valid for 24 hours.
-  - Cross-reference: FR-003, FR-006
-- A-003: Users can request a resend of the verification email.
-  - Cross-reference: FR-005
+- **A-001**: Users are authenticated before accessing profile updates (FR-001 to FR-008).
+- **A-002**: Only the authenticated user can update their profile information (FR-002 to FR-004).
 
 ### Success Criteria
-- SC-001: Email verification link delivery success rate must be at least 95%.
-- SC-002: User verification status accuracy equals 100% post-verification.
-- SC-003: Resend request handling response time is less than 2 seconds.
+- **SC-001**: Profile updates succeed at least 95% of the time under normal conditions.
+- **SC-002**: Fields rejected due to validation errors MUST be accurately identified in responses 100% of the time.
 
 ### Priority Levels
-- P1: FR-002, FR-004
-- P2: FR-001, FR-003, FR-005
-- P3: FR-006
+- **P1**: FR-001, FR-002, FR-003, FR-004 (Profile updates)
+- **P2**: FR-005, FR-006, FR-007 (Validation and error handling)
+- **P3**: FR-008 (Audit logging)
 
 ### Edge Cases
-- EC-001: Given a user with a non-verified email, when registration is completed without an available email server, then an error message shall inform the user and retry logic shall be initiated.
-- EC-002: Given an expired verification token, when a user clicks the verification link, then an error shall be displayed suggesting the resend option.
-- EC-003: Given a successfully verified email, when the verification link is clicked again, then the user should be informed that their email has already been verified.
-- EC-004: Given an incorrect or malformed token, when a user clicks an invalid verification link, then an error message should be displayed, and manual support escalation should be suggested.
+- **EC-001**: Given a valid update request missing a field When processed Then the system responds with specific field validation errors.
+- **EC-002**: Given a profile update with a duplicate email When attempted Then the system rejects the update and notifies the user.
+- **EC-003**: Given a password change where the old password is reused When processed Then the system rejects the update due to insufficient complexity change.
 
 ### Independent Testability
-- Preconditions: User registration is completed, email server is operational.
-- User Action: User clicks the verification link in the email.
-- Observable Outcome: User's email status updates to verified successfully.
+Preconditions: 
+1. User is authenticated and authorized.
+2. User is on the profile settings page.
+User Action: Request to update profile details.
+Outcome: System updates only if all validations pass successfully.
+
+### Separation of Concerns
+This specification strictly defines the operational behavior of the User Management Service in handling profile updates. It does not include technical details such as endpoint configurations or internal data structures. All external integration points include logical roles without reference to specific products or technologies.
 
 ### Technical Design
 
-## S-001
+## S-01
 
-## Contracts & Interfaces
+### Contracts & Interfaces
 
-### API Contracts
-#### POST /api/v1/users/verification
-- **Request Payload**: `{ "email": "string" }`
-- **Response 200**: Verification email successfully resent.
-- **Response 400**: Invalid email address.
-- **Response 404**: User not found.
+**API Contract Changes**:
 
-### Data Schemas
-#### MySQL Table: Users
-- Modify existing:
-  - **Columns**: 
-    - `email` (VARCHAR)
-    - `isVerified` (BOOLEAN)
+1. **Endpoint**: PUT `/api/v1/profile`
+   - **Request Body**:
+     - `name`: string
+     - `email`: string
+     - `password`: string
+   - **Response**:
+     - **Success**: 200 OK
+       - Body: `{ "message": "Profile updated successfully" }`
+     - **Error**: 400 Bad Request
+       - Body: `{ "errors": [ { "field": "<field_name>", "message": "<validation_error>" } ] }`
 
-#### New MySQL Table: VerificationTokens
-- **Columns**:
-  - `token` (VARCHAR, PRIMARY KEY)
-  - `expiryDate` (DATETIME, INDEX)
-  - `userEmail` (VARCHAR, FOREIGN KEY references Users.email)
+2. **Data Model**:
+   - **Table**: `users`
+     - **Columns**:
+       - `id`: BIGINT
+       - `name`: VARCHAR
+       - `email`: VARCHAR (unique constraint)
+       - `password`: VARCHAR
+     - **Indexes**:
+       - Index on `email` for fast lookup during email validation
 
-## Test Strategy
+### Test Strategy
 
-### Test Cases
+1. **Test Suite**: API Contract Validation
+   - **Framework**: Jest, Supertest for Node.js endpoints
+   - **Tests**:
+     - Validate successful profile update for valid input (FR-001 to FR-004)
+     - Check for 400 error with detailed field-level validation errors on incorrect input (FR-006)
+     - Ensure transaction atomicity with no partial updates (FR-007)
 
-#### API Endpoint Tests
-- **Test POST /api/v1/users/verification**:
-  - Validate 200 response for successful email resent (`FR-005`).
-  - Validate 400 response for invalid email formats.
-  - Validate 404 response for non-existent users.
+2. **Test Cases**:
+   - Test updating `name`, `email`, and `password` together and individually.
+   - Email update rejection if duplicate exists (FR-003, EC-002).
+   - Password complexity and reuse validation (FR-004, EC-003).
 
-#### Token Validation Tests
-- Ensure tokens are uniquely generated (`FR-001`, `FR-006`).
-- Confirm expiry works correctly after 24 hours (`A-002`, `FR-003`).
-- Ensure token invalidation post-verification (`FR-006`).
+### Implementation Approach
 
-#### Email Verification Logic Tests
-- Update `isVerified` to true post-successful verification (`FR-004`).
+**Core Implementation Logic**:
 
-**Test Framework**: JUnit for Java-based components, Mockito for mocks. Supertest for any Node.js endpoints. MySQL test containers are used for integration tests.
+1. **Node.js Profile Controller**:
+   - Class: `ProfileController`
+   - Method: `updateProfile()`:
+     - Validate request data against criteria (name, email uniqueness, password complexity).
+     - Use `Service` class to handle logic and database transactions.
 
-## Implementation Approach
+2. **Java UserService**:
+   - Class: `UserService`
+   - Methods:
+     - `validateEmailUniqueness()`: Ensures unique email constraint.
+     - `validatePasswordComplexity()`: Enforces password rules.
+     - `updateUserProfile()`: Handles main update logic ensuring atomicity.
 
-### Core Implementation Logic
+3. **Transaction Management**:
+   - Use PostgreSQL transaction management to ensure atomic operations.
+   - Wrap update in a transaction block to rollback in case of error.
 
-#### Email Verification Process
-- **Class `UserService`**:
-  - Method `generateVerificationToken(String email)`: Creates and stores a token for a given email. [FR-001]
-  - Method `sendVerificationEmail(String email)`: Initiates email sending with verification link. [FR-002]
+4. **Inter-Process Communication**:
+   - Use internal calls between Node.js Express controller and Java service layer.
+   - Implement secure communication using OAuth 2.0 for service authentication.
 
-- **Class `VerificationService`**:
-  - Method `validateToken(String token)`: Checks token validity and expiry. [FR-003, FR-006]
-  - Method `verifyUserEmail(String token)`: Marks user as verified if token is valid. [FR-004]
+5. **Logging**:
+   - Log all update attempts for auditing. Use a logging framework like Log4j in Java for structured logs.
 
-- **Class `ResendVerificationService`**:
-  - Method `resendVerificationEmail(String email)`: Handles resend request, generating a new token if needed. [FR-005]
+### Architectural Decision Records (ADRs)
 
-### Inter-service Calls and Async Patterns
-- Email sending MUST use an asynchronous event-driven pattern to offload processing and ensure responsiveness. Spring's `@Async` or message queuing MAY be used.
+- **ADR-001**: Use of Node.js for API Layer
+  - Context: User Management API endpoints were dynamically handled.
+  - Decision: Use Node.js for API and Java for service logic.
+  - Rationale: Leverage existing Node.js setup for API handling.
+  - Alternative: Pure Java solution, rejected for existing Node.js infrastructure.
 
-### ADRs
-
-#### ADR-001: Use of MySQL for Verification Token Storage
-- **Context**: Need for persistence of verification tokens.
-- **Decision**: Use MySQL due to existing integration in the service.
-- **Rationale**: Consistency and simplicity, leveraging existing schema.
-- **Alternative**: MongoDB was rejected due to increased complexity without matching benefit.
-
-#### ADR-002: Asynchronous Email Dispatching
-- **Context**: Ensuring immediate registration flow and non-blocking operations.
-- **Decision**: Use asynchronous task execution via Spring's `@Async`.
-- **Rationale**: Improved user experience and service scalability.
-- **Alternative**: Synchronous emails; rejected due to potential latency issues.
+- **ADR-002**: PostgreSQL Transactions for atomicity
+  - Context: Atomic profile updates were necessary per FR-007.
+  - Decision: Use PostgreSQL transactions to ensure an all-or-nothing update.
+  - Rationale: Ensures updates are fully applied or completely rolled back.
 
 ### Simplicity Gate Assessment
-- **Appropriate**: All technical components map clearly to functional requirements. No unnecessary abstraction or activity identified.
-  
-### Affected Services and API Changes
-- **Service**: E-commerce Platform Service
-- **API Changes**: Addition of POST /api/v1/users/verification for resending verification emails. Adjusted user verification logic, no existing service disruptions.
 
-### Context
-The design integrates seamlessly into the current architecture, leveraging both Java Spring Boot and Node.js where applicable, harmonizing with existing database schemas, and ensuring compliance and performance criteria are robustly met.
+- **Rating**: appropriate
+  - Each technical element maps to corresponding functional requirements (FR-001 to FR-008).
+  - Existing architecture leveraged to its full extent for new requirements.
+
+### Affected Services and API Changes
+
+- **Affected Service**: User Management Service
+- **API Changes**:
+  - PUT `/api/v1/profile`: Enhanced endpoint to support full updates with new contracts.
 
 ## Affected Services
 
-- `S-001`
+- `S-01`
 
 ## API Changes
 
 | Service | Endpoint | Method | Change |
 |---------|----------|--------|--------|
-| `S-001` | `/api/v1/users/register` | POST | enhancement |
-| `S-001` | `/api/v1/users/verification` | GET | new |
+| `User Management Service` | `/api/v1/profile` | PUT | Modification of existing functionality to support profile updates with validation |
 
 ## Open Questions / Gaps
 
