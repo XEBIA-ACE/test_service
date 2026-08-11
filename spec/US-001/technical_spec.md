@@ -1,94 +1,87 @@
-## S-LEAVE-001
+## S-01
 
 ### Contracts & Interfaces
 
-**API Contracts**
+#### API Contracts
+- **Endpoint**: `POST /api/v1/users`
+  - **Request Body**: 
+    - `name` (String) - User's full name.
+    - `email` (String) - User's email address.
+    - `password` (String) - User's password.
+  - **Response**:
+    - Success: `SignupResponse` with a message indicating profile creation.
+    - Error: Detailed error message specifying validation errors (e.g., email in use, insecure password).
 
-1. **POST /api/v1/leaves**
-   - **Request**: Contains `employeeId`, `leaveType`, `startDate`, `endDate`.
-   - **Response**: Provides `requestId`, `status`, and `message`.
-   - **Validation**: Checks leave balance and policy compliance.
-
-2. **GET /api/v1/leaves/{employeeId}**
-   - **Response**: Array of `LeaveRequest`, each containing `requestId`, `leaveType`, `startDate`, `endDate`, `status`.
-   - **Validation**: Confirms valid `employeeId`.
-
-3. **PUT /api/v1/leaves/{leaveId}**
-   - **Request**: Contains status changes, if applicable.
-   - **Response**: Confirms status update or provides error message.
-
-**Data Model**
-
-1. **Tables**
-   - **Employee**: `employeeId (VARCHAR PK)`, `name (VARCHAR)`, `leaveBalance JSONB (Map<LeaveType, INTEGER>)`.
-   - **LeaveRequest**: `requestId (VARCHAR PK)`, `employeeId (VARCHAR)`, `leaveType (ENUM)`, `startDate (DATE)`, `endDate (DATE)`, `status (ENUM)`.
-
-2. **Indexes**
-   - Index on `employeeId` for fast retrieval of leave requests.
+#### Database Schema
+- **Table**: `users`
+  - `id` (UUID, Primary Key)
+  - `name` (VARCHAR, NOT NULL)
+  - `email` (VARCHAR, NOT NULL, UNIQUE INDEX)
+  - `password_hash` (VARCHAR, NOT NULL)
 
 ### Test Strategy
 
-**Test Framework**: Use JUnit and Mockito for unit tests, Spring Boot Test for integration tests.
+1. **Validation Tests**:
+   - **Unique Email Test**: Confirm response when email already exists.
+   - **Email Format Test**: Test various email formats for correctness.
+   - **Password Security Test**: Validate password length and complexity constraints.
+   
+2. **Database Tests**:
+   - **Email Uniqueness Constraint Test**: Ensure database rejects duplicate emails.
+   - **Hashed Password Storage Test**: Validate the password is stored as hash, not plaintext.
+   
+3. **Integration Tests**:
+   - Ensure full flow from user submission to profile confirmation works, presence of hashed password, and unique email constraint handling.
 
-1. **Test Case: POST /api/v1/leaves with Valid Data**
-   - Confirms processing correct data initializes a valid `LeaveRequest`.
-   - Validates FR-001, FR-002, FR-003 compliance.
-
-2. **Test Case: GET /api/v1/leaves/{employeeId}**
-   - Verifies leave history is accurately fetched and matches existing records.
-   - Validates FR-004 and FR-007 compliance.
-
-3. **Test Case: Insufficient Leave Balance**
-   - Tests if a leave request fails with inadequate balance.
-   - Confirms compliance with FR-006 and handles EC-001.
-
-4. **Integration Test: Policy Engine Validation**
-   - Simulates policy rule applications impacting leave requests.
-   - Validates FR-003 and FR-008 compliance.
+**Testing Tools**: Jest and Supertest for Node.js components. JUnit and Mockito for integration with Spring Security components.
 
 ### Implementation Approach
 
-**Core Logic**
+#### Core Implementation Logic
 
-1. **Classes and Methods**
+- **Node.js Controller**: `ProfileController`
+  - **Method**: `createUserProfile(SignupRequest request)`
+  - Input validation performed using the `express-validator`.
+  
+- **Validation Module**: 
+  - **Function**: `validateSignupRequest(SignupRequest request)`
+    - Validates email format using regex, cross-checks email uniqueness via a database call, validates password complexity.
+  
+- **Security Module**:
+  - **Function**: `hashPassword(String password)`
+    - Uses bcrypt library in Node.js to hash user passwords before storage.
 
-   - **LeaveController**
-     - `submitLeaveRequest()`: Handles POST requests for leave applications.
-     - `getLeaveHistory()`: Retrieves leave history for a specific employee.
-     - `updateLeaveStatus()`: Updates status of the specified leave request.
+- **Database Operations**: 
+  - Utilize PostgreSQL query to insert validated user profile into `users` table with hashed password.
+  
+- **Error Handling**: Implement express middleware to catch and format validation errors.
 
-   - **ApplicationService**
-     - `validateLeaveBalance(Employee, LeaveRequest)`: Ensures leave balance suffices.
-     - `enforceCompanyPolicies(LeaveRequest)`: Integrates with Drools to apply rules.
-     - `submitRequest(LeaveRequest)`: Persists valid requests to database.
+### Architectural Decision Records (ADRs)
 
-   - **PolicyEngine**
-     - Utilizes Drools for dynamic policy enforcement in `evaluateLeavePolicy(LeaveRequest)` method.
+#### ADR-001: Use of Node.js for User Profile Management
+- **Context**: Node.js is already used for handling registration APIs.
+- **Decision**: Use Node.js for managing the functionality to create user profiles due to consistency and maintainability across the service.
+- **Rationale**: Centralizes profile management logic in Node.js which the team already supports.
+- **Alternatives**: Considered using Java Spring but rejected due to increased complexity and divergence from existing patterns.
 
-**Inter-Service Communication**
+#### ADR-002: Email Uniqueness Check at the Database Level
+- **Context**: Ensures no duplicate emails are stored.
+- **Decision**: Implement a UNIQUE INDEX on the `users` table's email.
+- **Rationale**: Leverages database capabilities for integrity rather than solely relying on application-layer checks.
+- **Alternatives**: Application-side validation only, but less reliable under concurrent requests.
 
-- **Async Patterns**
-  - Utilizes RabbitMQ to trigger notifications on request status changes, handling FR-010 in an asynchronous manner.
-
-**Architectural Decision Records (ADRs)**
-
-- **ADR-001**: **Use of Drools for Policy Enforcement**
-  - **Context**: Requires dynamic policy application across diverse leave types.
-  - **Decision**: Use Drools for managing complex business rules.
-  - **Rationale**: Efficiently handles dynamic, evolving policies and supports FR-003 and FR-008.
-  - **Alternatives**: Manually coded rules (Rejected due to lack of flexibility).
-
-- **ADR-002**: **Spring Boot for REST API Implementation**
-  - **Context**: Existing choice of Spring Boot aligns with project stack.
-  - **Decision**: Continue using Spring Boot for REST services.
-  - **Rationale**: Proven efficacy in RESTful API design and integration with other components.
-  - **Alternatives**: .NET Core (Rejected due to consistency with existing services).
+#### ADR-003: Password Hashing Using bcrypt
+- **Context**: Requirement for secure storage.
+- **Decision**: Use bcrypt library for password hashing.
+- **Rationale**: Widely regarded for security strength and ease of integration with Node.js.
+- **Alternatives**: SHA-256 was considered, rejected due to lack of built-in salting and iterative hashing.
 
 ### Simplicity Gate Assessment
-
-- **Appropriate**: The technical elements and design decisions are directly mapped to functional requirements. Every service component is purposed and justified, with no extraneous layers or unused features observed on initial review. 
+- **Assessment**: Appropriate. Each technical design element established serves one or more functional requirements.
 
 ### Affected Services and API Changes
+- **Affected Service**: User Management Service.
+- **API Changes**: Addition of `POST /api/v1/users` endpoint for user profile creation. No existing endpoints altered. 
 
-- **Service**: Changes will primarily affect the Leave Management Service.
-- **API Changes**: New paths and validations have been added but remain consistent with stated endpoints. Further expansions may require additional routes specifically for policy updates if policies are externally refreshed.
+### Context
+- This technical specification lays out the necessary components to implement synchronized user profile creation with specified requirements ensuring system integrity and security.
