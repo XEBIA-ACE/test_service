@@ -1,0 +1,143 @@
+openspec: '1.0'
+story:
+  id: US-001
+  title: Apply for Leave for All Types
+  description: Allows employees to submit leave requests (Annual, Sick, Maternity/Paternity,
+    Emergency, Custom) and view up-to-date leave balances, while enforcing company
+    leave policies and validating balances.
+  feature:
+    id: F-01
+    title: Employee Leave Management System
+  epic:
+    id: EP-001
+    title: Employee Leave Workflow and Policy Automation
+  status: draft
+functional_requirement:
+  description: "## S-LEAVE-001\n\n### Purpose\nThis specification defines the required\
+    \ functionality of the Leave Management Service to manage leave applications,\
+    \ enforce company policies, validate leave balances, and provide up-to-date leave\
+    \ information to employees.\n\n### Scope\nThe specification applies to the Leave\
+    \ Management Service and includes functionalities for applying and managing different\
+    \ types of leave requests, validating leave balances, and enforcing company policies.\n\
+    \n### Non-Goals\n1. Implementing user authentication flows\n2. Designing notification\
+    \ systems\n3. Handling payroll adjustments\n4. Managing employee personal details\
+    \ outside leave context\n5. Implementing detailed UI/UX specifics\n6. Integrating\
+    \ with external payroll systems\n7. Providing audit logs for management review\n\
+    8. Supporting international leave policies \n9. Creating HR reports\n\n### Key\
+    \ Entities\n- **Employee**: Contains attributes like `employeeId (String)`, `name\
+    \ (String)`, `leaveBalance (Map<LeaveType, Integer>)`\n- **LeaveRequest**: Attributes\
+    \ include `requestId (String)`, `employeeId (String)`, `leaveType (Enum)`, `startDate\
+    \ (Date)`, `endDate (Date)`, `status (String)`\n- **LeaveType**: Enum values:\
+    \ `Annual`, `Sick`, `Maternity`, `Paternity`, `Emergency`, `Custom`\n\n### Functional\
+    \ Requirements\n- FR-001: The system SHALL allow employees to submit leave requests\
+    \ for all predefined leave types.\n- FR-002: The system MUST validate leave balances\
+    \ before approving a request.\n- FR-003: The system MUST enforce company leave\
+    \ policies during request submission and approval.\n- FR-004: The system SHALL\
+    \ provide up-to-date leave balances to employees.\n- FR-005: The system SHOULD\
+    \ handle validation errors with descriptive feedback.\n- FR-006: The system MUST\
+    \ NOT approve leave requests if leave balances are insufficient.\n- FR-007: The\
+    \ system SHALL allow employees to view their leave request history.\n- FR-008:\
+    \ The system SHALL integrate with the policy engine to apply dynamic leave rules.\n\
+    - FR-009: The system SHOULD accommodate custom leave types defined by the enterprise.\n\
+    - FR-010: The system MAY trigger notifications upon leave request status changes.\n\
+    \n### Assumptions Propagation\n- A-001: Leave requests are approved based on existing\
+    \ company policies. (Related: FR-003, FR-008)\n- A-002: Employees' leave balances\
+    \ are updated in real-time. (Related: FR-004)\n- A-003: Custom leave types are\
+    \ permitted within company constraints. (Related: FR-009)\n\n### Success Criteria\n\
+    - SC-001: 90% of leave requests are validated successfully within 5 seconds.\n\
+    - SC-002: Leave balance information must be updated and correct in at least 99%\
+    \ of all queries.\n- SC-003: At least 95% of submitted requests compliant with\
+    \ policies must receive approval.\n\n### Priority Levels\n- P1: FR-001, FR-002,\
+    \ FR-003, FR-004\n- P2: FR-005, FR-006, FR-007, FR-008\n- P3: FR-009, FR-010\n\
+    \n### Edge Cases\n- EC-001: Given an employee request, when the balance is negative,\
+    \ then deny with a message explaining insufficient leave.\n- EC-002: Given a custom\
+    \ leave type request, when no policy exists, then reject and inform policy absence.\n\
+    - EC-003: Given a duplicate request submission, when already pending, then combine\
+    \ or cancel the subsequent request.\n\n### Independent Testability\n- Preconditions:\
+    \ Employee logged in, leave balance known, policies loaded\n- Action: Employee\
+    \ submits a leave request\n- Outcome: System processes and gives feedback on request\
+    \ submission\n\n### Separation of Concerns\nThe functional specification focuses\
+    \ on what the system does concerning employee leave management without detailing\
+    \ technical implementation specifics like HTTP specifics or database interactions.\
+    \ Integration points involve coordination with the policy engine to dynamically\
+    \ apply leave rules."
+  acceptance_criteria:
+  - given_when_then: Given Allows employees to submit leave requests (Annual, Sick,
+      Maternity/Paternity, Emergency, Custom) and view up-to-date leave balances,
+      while enforcing company leave policies and validating balances.
+  - given_when_then: When user interacts
+  - given_when_then: Then requirements are met
+  epic_acceptance_criteria:
+  - given_when_then: Given an employee with available leave balance, when they apply
+      for leave, then the system should allow submission and notify the relevant manager.
+  - given_when_then: Given a leave request, when a manager reviews it, then they can
+      approve or reject with comments and the employee receives an email notification.
+  - given_when_then: Given a department/team calendar, when any member takes approved
+      leave, then their absence is visible in the shared calendar view.
+  - given_when_then: Given company leave policies, when employees accumulate leave,
+      then accrual and carry-forward are calculated automatically.
+  - given_when_then: Given a leave application, when leave balance is insufficient
+      or policy is violated, then the system rejects with a clear message.
+technical_design:
+  description: "## S-LEAVE-001\n\n### Contracts & Interfaces\n\n**API Contracts**\n\
+    \n1. **POST /api/v1/leaves**\n   - **Request**: Contains `employeeId`, `leaveType`,\
+    \ `startDate`, `endDate`.\n   - **Response**: Provides `requestId`, `status`,\
+    \ and `message`.\n   - **Validation**: Checks leave balance and policy compliance.\n\
+    \n2. **GET /api/v1/leaves/{employeeId}**\n   - **Response**: Array of `LeaveRequest`,\
+    \ each containing `requestId`, `leaveType`, `startDate`, `endDate`, `status`.\n\
+    \   - **Validation**: Confirms valid `employeeId`.\n\n3. **PUT /api/v1/leaves/{leaveId}**\n\
+    \   - **Request**: Contains status changes, if applicable.\n   - **Response**:\
+    \ Confirms status update or provides error message.\n\n**Data Model**\n\n1. **Tables**\n\
+    \   - **Employee**: `employeeId (VARCHAR PK)`, `name (VARCHAR)`, `leaveBalance\
+    \ JSONB (Map<LeaveType, INTEGER>)`.\n   - **LeaveRequest**: `requestId (VARCHAR\
+    \ PK)`, `employeeId (VARCHAR)`, `leaveType (ENUM)`, `startDate (DATE)`, `endDate\
+    \ (DATE)`, `status (ENUM)`.\n\n2. **Indexes**\n   - Index on `employeeId` for\
+    \ fast retrieval of leave requests.\n\n### Test Strategy\n\n**Test Framework**:\
+    \ Use JUnit and Mockito for unit tests, Spring Boot Test for integration tests.\n\
+    \n1. **Test Case: POST /api/v1/leaves with Valid Data**\n   - Confirms processing\
+    \ correct data initializes a valid `LeaveRequest`.\n   - Validates FR-001, FR-002,\
+    \ FR-003 compliance.\n\n2. **Test Case: GET /api/v1/leaves/{employeeId}**\n  \
+    \ - Verifies leave history is accurately fetched and matches existing records.\n\
+    \   - Validates FR-004 and FR-007 compliance.\n\n3. **Test Case: Insufficient\
+    \ Leave Balance**\n   - Tests if a leave request fails with inadequate balance.\n\
+    \   - Confirms compliance with FR-006 and handles EC-001.\n\n4. **Integration\
+    \ Test: Policy Engine Validation**\n   - Simulates policy rule applications impacting\
+    \ leave requests.\n   - Validates FR-003 and FR-008 compliance.\n\n### Implementation\
+    \ Approach\n\n**Core Logic**\n\n1. **Classes and Methods**\n\n   - **LeaveController**\n\
+    \     - `submitLeaveRequest()`: Handles POST requests for leave applications.\n\
+    \     - `getLeaveHistory()`: Retrieves leave history for a specific employee.\n\
+    \     - `updateLeaveStatus()`: Updates status of the specified leave request.\n\
+    \n   - **ApplicationService**\n     - `validateLeaveBalance(Employee, LeaveRequest)`:\
+    \ Ensures leave balance suffices.\n     - `enforceCompanyPolicies(LeaveRequest)`:\
+    \ Integrates with Drools to apply rules.\n     - `submitRequest(LeaveRequest)`:\
+    \ Persists valid requests to database.\n\n   - **PolicyEngine**\n     - Utilizes\
+    \ Drools for dynamic policy enforcement in `evaluateLeavePolicy(LeaveRequest)`\
+    \ method.\n\n**Inter-Service Communication**\n\n- **Async Patterns**\n  - Utilizes\
+    \ RabbitMQ to trigger notifications on request status changes, handling FR-010\
+    \ in an asynchronous manner.\n\n**Architectural Decision Records (ADRs)**\n\n\
+    - **ADR-001**: **Use of Drools for Policy Enforcement**\n  - **Context**: Requires\
+    \ dynamic policy application across diverse leave types.\n  - **Decision**: Use\
+    \ Drools for managing complex business rules.\n  - **Rationale**: Efficiently\
+    \ handles dynamic, evolving policies and supports FR-003 and FR-008.\n  - **Alternatives**:\
+    \ Manually coded rules (Rejected due to lack of flexibility).\n\n- **ADR-002**:\
+    \ **Spring Boot for REST API Implementation**\n  - **Context**: Existing choice\
+    \ of Spring Boot aligns with project stack.\n  - **Decision**: Continue using\
+    \ Spring Boot for REST services.\n  - **Rationale**: Proven efficacy in RESTful\
+    \ API design and integration with other components.\n  - **Alternatives**: .NET\
+    \ Core (Rejected due to consistency with existing services).\n\n### Simplicity\
+    \ Gate Assessment\n\n- **Appropriate**: The technical elements and design decisions\
+    \ are directly mapped to functional requirements. Every service component is purposed\
+    \ and justified, with no extraneous layers or unused features observed on initial\
+    \ review. \n\n### Affected Services and API Changes\n\n- **Service**: Changes\
+    \ will primarily affect the Leave Management Service.\n- **API Changes**: New\
+    \ paths and validations have been added but remain consistent with stated endpoints.\
+    \ Further expansions may require additional routes specifically for policy updates\
+    \ if policies are externally refreshed."
+  affected_services:
+  - id: S-LEAVE-001
+  api_changes:
+  - service: S-LEAVE-001
+    endpoint: /api/v1/leaves
+    method: POST
+    change_type: Enhancement
+gaps: []
