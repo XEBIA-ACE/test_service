@@ -2,92 +2,90 @@
 
 ### Contracts & Interfaces
 
-**API Contract Changes**:
+#### Data Model Changes
 
-1. **Endpoint**: PUT `/api/v1/profile`
-   - **Request Body**:
-     - `name`: string
-     - `email`: string
-     - `password`: string
-   - **Response**:
-     - **Success**: 200 OK
-       - Body: `{ "message": "Profile updated successfully" }`
-     - **Error**: 400 Bad Request
-       - Body: `{ "errors": [ { "field": "<field_name>", "message": "<validation_error>" } ] }`
+- **User Table**: 
+  - Add a new column `mfaEnabled` BOOLEAN, default set to FALSE, to track if the MFA has been enabled for the user.
 
-2. **Data Model**:
-   - **Table**: `users`
-     - **Columns**:
-       - `id`: BIGINT
-       - `name`: VARCHAR
-       - `email`: VARCHAR (unique constraint)
-       - `password`: VARCHAR
-     - **Indexes**:
-       - Index on `email` for fast lookup during email validation
+- **MultiFactorAuthentication Table**:
+  - A new table will be created with the following columns:
+    - `userId` STRING (Primary Key, Foreign Key referencing `User.id`)
+    - `mfaMethod` STRING
+    - `mfaStatus` STRING (Allowed values: 'PENDING', 'ENABLED', 'DISABLED')
+
+#### API/Endpoint Changes or Additions
+
+- **POST /api/v1/users/{id}/mfa-enable**
+  - **Request**: 
+    - Headers: Authorization (Bearer token)
+    - Body: `{ "mfaMethod": "string" }`
+  - **Response**: 
+    - 200 OK: `{ "message": "MFA enabled successfully", "mfaStatus": "ENABLED" }`
+    - 400 Bad Request: `{ "error": "Invalid MFA method" }`
+    - 403 Forbidden: `{ "error": "Email not verified" }`
+    - 500 Internal Server Error: `{ "error": "Unable to enable MFA" }`
 
 ### Test Strategy
 
-1. **Test Suite**: API Contract Validation
-   - **Framework**: Jest, Supertest for Node.js endpoints
-   - **Tests**:
-     - Validate successful profile update for valid input (FR-001 to FR-004)
-     - Check for 400 error with detailed field-level validation errors on incorrect input (FR-006)
-     - Ensure transaction atomicity with no partial updates (FR-007)
+#### Test Cases
 
-2. **Test Cases**:
-   - Test updating `name`, `email`, and `password` together and individually.
-   - Email update rejection if duplicate exists (FR-003, EC-002).
-   - Password complexity and reuse validation (FR-004, EC-003).
+1. **Successful MFA Enabling**:
+   - Preconditions: User's `emailVerified` is TRUE, valid `mfaMethod` is provided.
+   - Validates: API returns 200 OK, `MultiFactorAuthentication.mfaStatus` is "ENABLED".
+
+2. **Unsuccessful MFA Enabling - Unverified Email**:
+   - Preconditions: User's `emailVerified` is FALSE.
+   - Validates: API returns 403 Forbidden.
+
+3. **Invalid MFA Method**:
+   - Preconditions: `emailVerified` is TRUE, but `mfaMethod` is invalid.
+   - Validates: API returns 400 Bad Request.
+
+4. **Email Notification upon Success**:
+   - Preconditions: Successful MFA setup.
+   - Validates: Email is sent via AWS SES.
+
+- The test framework SHALL utilize Jest for unit tests and Supertest for integration tests.
 
 ### Implementation Approach
 
-**Core Implementation Logic**:
+#### Core Implementation Logic
 
-1. **Node.js Profile Controller**:
-   - Class: `ProfileController`
-   - Method: `updateProfile()`:
-     - Validate request data against criteria (name, email uniqueness, password complexity).
-     - Use `Service` class to handle logic and database transactions.
+- **Controller**: `MfaController` in `auth_controller.js`
+  - Method `enableMfa(req, res)`: 
+    - Validate if `emailVerified` is TRUE.
+    - Validate `mfaMethod` against allowed methods.
+    - Update `User.mfaEnabled` and insert into `MultiFactorAuthentication`.
+    - Use AWS SES to send a confirmation notification email.
 
-2. **Java UserService**:
-   - Class: `UserService`
-   - Methods:
-     - `validateEmailUniqueness()`: Ensures unique email constraint.
-     - `validatePasswordComplexity()`: Enforces password rules.
-     - `updateUserProfile()`: Handles main update logic ensuring atomicity.
+- **Service**: `MfaService` in `auth_service.js`
+  - Method `validateMfaMethod(mfaMethod)`: Return TRUE if valid.
+  - Method `updateUserMfaStatus(userId, mfaMethod)`: Updates `mfaStatus` in DB.
 
-3. **Transaction Management**:
-   - Use PostgreSQL transaction management to ensure atomic operations.
-   - Wrap update in a transaction block to rollback in case of error.
-
-4. **Inter-Process Communication**:
-   - Use internal calls between Node.js Express controller and Java service layer.
-   - Implement secure communication using OAuth 2.0 for service authentication.
-
-5. **Logging**:
-   - Log all update attempts for auditing. Use a logging framework like Log4j in Java for structured logs.
+- **Inter-Service Communication**: None required, operates within the same service boundary.
 
 ### Architectural Decision Records (ADRs)
 
-- **ADR-001**: Use of Node.js for API Layer
-  - Context: User Management API endpoints were dynamically handled.
-  - Decision: Use Node.js for API and Java for service logic.
-  - Rationale: Leverage existing Node.js setup for API handling.
-  - Alternative: Pure Java solution, rejected for existing Node.js infrastructure.
+#### ADR-001: Use of AWS SES for Email Notifications
+- **Context**: Need reliable email notifications.
+- **Decision**: Use AWS SES.
+- **Rationale**: Pre-existing integration, cost-effective.
+- **Alternative**: Using a third-party SMTP service (Rejected due to integration complexity).
 
-- **ADR-002**: PostgreSQL Transactions for atomicity
-  - Context: Atomic profile updates were necessary per FR-007.
-  - Decision: Use PostgreSQL transactions to ensure an all-or-nothing update.
-  - Rationale: Ensures updates are fully applied or completely rolled back.
+#### ADR-002: Single Table Design for MFA
+- **Context**: Need lightweight storage for MFA settings.
+- **Decision**: Use a single `MultiFactorAuthentication` table.
+- **Rationale**: Simplicity and focused data access.
+- **Alternative**: Expanding the `User` table further (Rejected for normalization).
 
 ### Simplicity Gate Assessment
 
-- **Rating**: appropriate
-  - Each technical element maps to corresponding functional requirements (FR-001 to FR-008).
-  - Existing architecture leveraged to its full extent for new requirements.
+- **Appropriate**: Each technical element directly corresponds to an FR.
+- All entities and operations directly facilitate the specified functionality of enabling MFA for verified users.
 
 ### Affected Services and API Changes
 
-- **Affected Service**: User Management Service
-- **API Changes**:
-  - PUT `/api/v1/profile`: Enhanced endpoint to support full updates with new contracts.
+- **Service Affected**: Identity and Access Management Service
+- **API Changes**: New endpoint `POST /api/v1/users/{id}/mfa-enable` to handle MFA setup.
+
+The above technical specification thoroughly covers the implementation approach, aligns with functional requirements (FR-001 to FR-005), and avoids unnecessary complexity while ensuring robust performance and security.
