@@ -1,260 +1,287 @@
-# AGENTS.md — User Management Service
+# AGENTS.md — Identity and Access Management Service
 
 ## 1. Stack
 
 | Technology | Role |
 |---|---|
-| **Java 21 (LTS)** | Core backend runtime for the Spring-based authentication and user management layer |
-| **Spring Boot 3.x** | Application framework; auto-configuration, embedded Tomcat, actuator endpoints |
-| **Spring Security 6.x** | Authentication filters, session management, method-level security |
-| **Spring OAuth 2.0 Resource Server** | JWT validation, opaque token introspection, external IdP integration |
-| **Spring OAuth 2.0 Client** | Federation with external providers (Google, GitHub, LDAP, etc.) |
-| **Spring Data JPA / Hibernate** | ORM layer; entity mapping, repository abstractions |
-| **Flyway** | Database schema versioning and migration |
-| **PostgreSQL 16** | Primary relational store for user records, credentials, and profile data |
-| **Node.js 20 LTS** | Lightweight BFF (Backend-for-Frontend) / API gateway layer |
-| **Express 4.x** | HTTP routing, middleware pipeline, request validation on the Node layer |
-| **Zod** | Runtime schema validation for incoming profile payloads on the Node layer |
-| **Axios** | HTTP client for Node → Spring service communication |
-| **Passport.js** | OAuth 2.0 strategy middleware on the Node layer |
-| **Jest + Supertest** | Unit and integration testing for the Node/Express layer |
-| **JUnit 5 + Mockito** | Unit and integration testing for the Java/Spring layer |
-| **Testcontainers** | Spin up real PostgreSQL instances in Java integration tests |
-| **Docker / Docker Compose** | Containerisation and local orchestration |
-| **GitHub Actions** | CI pipeline |
+| **Node.js 20 LTS** | Server-side runtime |
+| **Express.js 4.x** | REST API framework |
+| **React 18** | Frontend SPA |
+| **Redux Toolkit** | Frontend state management |
+| **JWT (jsonwebtoken)** | Token generation and validation |
+| **AWS SES (aws-sdk v3)** | Transactional email delivery (verification, password reset) |
+| **OpenID Connect (openid-client)** | OIDC provider integration and token introspection |
+| **Passport.js** | Authentication middleware (local + OIDC strategies) |
+| **bcrypt** | Password hashing |
+| **Joi** | Request schema validation |
+| **Prisma ORM** | Database access layer |
+| **PostgreSQL 15** | Primary data store |
+| **Redis 7** | Token blacklist, MFA session cache, rate-limit state |
+| **speakeasy + qrcode** | TOTP-based MFA generation and verification |
+| **Jest + Supertest** | Backend unit and integration tests |
+| **React Testing Library + Vitest** | Frontend component and integration tests |
+| **ESLint + Prettier** | Code style enforcement |
+| **Docker + docker-compose** | Containerised local and CI environments |
+| **GitHub Actions** | CI/CD pipeline |
 
 ---
 
 ## 2. Project Structure
 
 ```
-user-management-service/
+iam-service/
 ├── AGENTS.md                          # This file
-├── tasks.md                           # Agent-generated task tracker (created before coding starts)
-├── docker-compose.yml                 # Local orchestration: app-java, app-node, postgres
-├── .env.example                       # Environment variable template (never commit .env)
-├── .github/
-│   └── workflows/
-│       └── ci.yml                     # GitHub Actions pipeline
+├── tasks.md                           # Agent-generated task tracker (created before coding)
+├── .env.example                       # All required env vars with placeholder values
+├── .eslintrc.cjs                      # ESLint config (Node + React rules)
+├── .prettierrc                        # Prettier config
+├── docker-compose.yml                 # Postgres, Redis, API, and client services
+├── Dockerfile.api                     # Multi-stage build for Express API
+├── Dockerfile.client                  # Multi-stage build for React client
 │
-├── java-service/                      # Spring Boot authentication & user-data service
-│   ├── Dockerfile
-│   ├── pom.xml                        # Maven build descriptor
+├── prisma/
+│   ├── schema.prisma                  # Data models: User, RefreshToken, MfaSecret, AuditLog
+│   └── migrations/                   # Auto-generated Prisma migration files
+│
+├── api/                               # Express.js backend
 │   ├── src/
-│   │   ├── main/
-│   │   │   ├── java/com/company/usermgmt/
-│   │   │   │   ├── UserManagementApplication.java   # @SpringBootApplication entry point
-│   │   │   │   ├── config/
-│   │   │   │   │   ├── SecurityConfig.java           # SecurityFilterChain, OAuth2, JWT config
-│   │   │   │   │   ├── OAuth2ClientConfig.java       # External IdP registration beans
-│   │   │   │   │   └── CorsConfig.java               # CORS rules for Node BFF
-│   │   │   │   ├── controller/
-│   │   │   │   │   ├── AuthController.java           # POST /auth/login, POST /auth/refresh
-│   │   │   │   │   └── UserProfileController.java    # GET/PUT /users/{id}/profile
-│   │   │   │   ├── service/
-│   │   │   │   │   ├── AuthService.java              # Credential validation, token issuance
-│   │   │   │   │   ├── UserProfileService.java       # Profile CRUD, validation orchestration
-│   │   │   │   │   └── ExternalAuthProviderService.java # Federation/sync with external IdPs
-│   │   │   │   ├── repository/
-│   │   │   │   │   ├── UserRepository.java           # Spring Data JPA repository
-│   │   │   │   │   └── UserProfileRepository.java
-│   │   │   │   ├── domain/
-│   │   │   │   │   ├── User.java                     # @Entity: id, username, passwordHash, roles
-│   │   │   │   │   ├── UserProfile.java              # @Entity: displayName, email, avatarUrl, etc.
-│   │   │   │   │   └── Role.java                     # @Enum or @Entity for RBAC
-│   │   │   │   ├── dto/
-│   │   │   │   │   ├── LoginRequest.java             # username, password (validated with Bean Validation)
-│   │   │   │   │   ├── LoginResponse.java            # accessToken, refreshToken, expiresIn
-│   │   │   │   │   ├── ProfileUpdateRequest.java     # displayName, email, avatarUrl
-│   │   │   │   │   └── ProfileResponse.java
-│   │   │   │   ├── exception/
-│   │   │   │   │   ├── GlobalExceptionHandler.java   # @RestControllerAdvice, RFC 7807 errors
-│   │   │   │   │   ├── InvalidCredentialsException.java
-│   │   │   │   │   └── ProfileValidationException.java
-│   │   │   │   └── util/
-│   │   │   │       ├── JwtUtil.java                  # Token generation and parsing helpers
-│   │   │   │       └── PasswordUtil.java             # BCrypt helpers
-│   │   │   └── resources/
-│   │   │       ├── application.yml                   # Base config (references env vars)
-│   │   │       ├── application-local.yml             # Local overrides
-│   │   │       └── db/migration/
-│   │   │           ├── V1__create_users.sql
-│   │   │           ├── V2__create_user_profiles.sql
-│   │   │           └── V3__seed_roles.sql
-│   │   └── test/
-│   │       └── java/com/company/usermgmt/
-│   │           ├── controller/
-│   │           │   ├── AuthControllerTest.java
-│   │           │   └── UserProfileControllerTest.java
-│   │           ├── service/
-│   │           │   ├── AuthServiceTest.java
-│   │           │   ├── UserProfileServiceTest.java
-│   │           │   └── ExternalAuthProviderServiceTest.java
-│   │           ├── repository/
-│   │           │   └── UserRepositoryIntegrationTest.java  # Testcontainers
-│   │           └── integration/
-│   │               └── AuthFlowIntegrationTest.java        # Full-stack Spring integration test
+│   │   ├── index.ts                   # Entry point: creates app, binds middleware, starts server
+│   │   ├── app.ts                     # Express app factory (exported for testing)
+│   │   ├── config/
+│   │   │   ├── env.ts                 # Validated env config via envalid or zod
+│   │   │   ├── jwt.ts                 # JWT sign/verify options and key loading
+│   │   │   └── ses.ts                 # AWS SES client initialisation
+│   │   ├── middleware/
+│   │   │   ├── authenticate.ts        # JWT Bearer token verification middleware
+│   │   │   ├── requireMfa.ts          # Enforces MFA completion before access
+│   │   │   ├── rateLimiter.ts         # express-rate-limit backed by Redis
+│   │   │   ├── validate.ts            # Joi schema validation middleware factory
+│   │   │   └── errorHandler.ts        # Centralised error handler (last middleware)
+│   │   ├── modules/
+│   │   │   ├── auth/
+│   │   │   │   ├── auth.router.ts     # Route definitions for /auth/*
+│   │   │   │   ├── auth.controller.ts # Request/response handling, delegates to service
+│   │   │   │   ├── auth.service.ts    # Business logic: register, login, logout, refresh
+│   │   │   │   ├── auth.schemas.ts    # Joi schemas for register, login payloads
+│   │   │   │   └── auth.test.ts       # Unit tests for auth service
+│   │   │   ├── token/
+│   │   │   │   ├── token.service.ts   # JWT creation, rotation, blacklisting via Redis
+│   │   │   │   └── token.test.ts      # Unit tests for token service
+│   │   │   ├── password/
+│   │   │   │   ├── password.router.ts # Routes: /password/forgot, /reset, /change
+│   │   │   │   ├── password.controller.ts
+│   │   │   │   ├── password.service.ts # Reset token generation, bcrypt hashing
+│   │   │   │   ├── password.schemas.ts
+│   │   │   │   └── password.test.ts
+│   │   │   ├── mfa/
+│   │   │   │   ├── mfa.router.ts      # Routes: /mfa/setup, /mfa/verify, /mfa/disable
+│   │   │   │   ├── mfa.controller.ts
+│   │   │   │   ├── mfa.service.ts     # TOTP secret generation, QR code, verification
+│   │   │   │   ├── mfa.schemas.ts
+│   │   │   │   └── mfa.test.ts
+│   │   │   ├── email/
+│   │   │   │   ├── email.service.ts   # SES send wrappers: verification, reset, welcome
+│   │   │   │   ├── templates/
+│   │   │   │   │   ├── verifyEmail.html
+│   │   │   │   │   ├── resetPassword.html
+│   │   │   │   │   └── welcome.html
+│   │   │   │   └── email.test.ts      # Unit tests with SES client mocked
+│   │   │   ├── oidc/
+│   │   │   │   ├── oidc.router.ts     # Routes: /oidc/callback, /oidc/logout
+│   │   │   │   ├── oidc.controller.ts
+│   │   │   │   ├── oidc.service.ts    # openid-client integration, token exchange
+│   │   │   │   └── oidc.test.ts
+│   │   │   └── user/
+│   │   │       ├── user.repository.ts # All Prisma queries for User model
+│   │   │       ├── user.service.ts    # Profile reads, email verification status
+│   │   │       └── user.test.ts
+│   │   └── utils/
+│   │       ├── logger.ts              # Pino logger instance
+│   │       ├── crypto.ts              # Secure random token helpers
+│   │       └── errors.ts             # Custom error classes (AppError, UnauthorizedError, etc.)
+│   ├── tests/
+│   │   └── integration/
+│   │       ├── auth.integration.test.ts   # Supertest against real DB (test schema)
+│   │       ├── mfa.integration.test.ts
+│   │       └── password.integration.test.ts
+│   ├── jest.config.ts
+│   ├── tsconfig.json
+│   └── package.json
 │
-└── node-service/                      # Express BFF / API Gateway
-    ├── Dockerfile
-    ├── package.json
-    ├── tsconfig.json                  # TypeScript config (use TS for type safety)
-    ├── jest.config.ts
+└── client/                            # React + Redux frontend
     ├── src/
-    │   ├── index.ts                   # Express app bootstrap, server listen
-    │   ├── app.ts                     # Express app factory (exported for testing)
-    │   ├── config/
-    │   │   ├── env.ts                 # Zod-validated environment variables
-    │   │   └── passport.ts           # Passport OAuth2 strategy registration
-    │   ├── routes/
-    │   │   ├── index.ts              # Route aggregator
-    │   │   ├── auth.routes.ts        # POST /auth/login, GET /auth/callback
-    │   │   └── profile.routes.ts     # GET/PUT /profile
-    │   ├── controllers/
-    │   │   ├── auth.controller.ts
-    │   │   └── profile.controller.ts
-    │   ├── middleware/
-    │   │   ├── validateRequest.ts    # Zod schema middleware factory
-    │   │   ├── authenticate.ts       # JWT bearer verification middleware
-    │   │   ├── errorHandler.ts       # Centralised Express error handler
-    │   │   └── rateLimiter.ts        # express-rate-limit on auth endpoints
-    │   ├── services/
-    │   │   ├── authService.ts        # Proxy calls to java-service /auth/*
-    │   │   └── profileService.ts     # Proxy calls to java-service /users/*
-    │   ├── schemas/
-    │   │   ├── loginSchema.ts        # Zod schema for login payload
-    │   │   └── profileSchema.ts      # Zod schema for profile update payload
-    │   └── types/
-    │       └── express.d.ts          # Augment Express Request with user context
-    └── tests/
-        ├── unit/
-        │   ├── auth.controller.test.ts
-        │   ├── profile.controller.test.ts
-        │   └── middleware/
-        │       └── validateRequest.test.ts
-        └── integration/
-            ├── auth.routes.test.ts   # Supertest against app.ts
-            └── profile.routes.test.ts
+    │   ├── main.tsx                   # React DOM root, Redux Provider, Router
+    │   ├── app/
+    │   │   ├── store.ts               # Redux store configuration
+    │   │   └── rootReducer.ts
+    │   ├── features/
+    │   │   ├── auth/
+    │   │   │   ├── authSlice.ts       # Redux slice: login, logout, token state
+    │   │   │   ├── authApi.ts         # RTK Query endpoints for auth routes
+    │   │   │   ├── LoginPage.tsx
+    │   │   │   ├── RegisterPage.tsx
+    │   │   │   └── auth.test.tsx      # RTL tests for auth components
+    │   │   ├── mfa/
+    │   │   │   ├── MfaSetupPage.tsx   # QR code display, TOTP entry
+    │   │   │   ├── MfaVerifyPage.tsx
+    │   │   │   └── mfa.test.tsx
+    │   │   └── password/
+    │   │       ├── ForgotPasswordPage.tsx
+    │   │       ├── ResetPasswordPage.tsx
+    │   │       └── password.test.tsx
+    │   ├── components/
+    │   │   ├── ProtectedRoute.tsx     # Redirects unauthenticated users
+    │   │   ├── MfaGuard.tsx           # Redirects users without completed MFA
+    │   │   └── FormField.tsx          # Reusable labelled input with error display
+    │   ├── hooks/
+    │   │   ├── useAuth.ts             # Selects auth state from Redux
+    │   │   └── useTokenRefresh.ts     # Silent refresh on access token expiry
+    │   └── utils/
+    │       ├── axiosClient.ts         # Axios instance with interceptors for JWT
+    │       └── tokenStorage.ts        # In-memory token store (no localStorage for access tokens)
+    ├── public/
+    ├── index.html
+    ├── vite.config.ts
+    ├── vitest.config.ts
+    ├── tsconfig.json
+    └── package.json
 ```
 
 ---
 
 ## 3. Required Workflow
 
-The agent **must** follow these steps in order. Do not skip or reorder.
+The agent **must** follow these steps in order. Do not skip or reorder steps.
 
 ### Step 1 — Read Specifications
-- Read all files in the repo root, paying attention to any `*-spec.md`, `openapi.yaml`, or `story-*.md` files.
-- Identify every endpoint, data model, validation rule, and external integration requirement.
-- Do not begin writing code until this step is complete.
+- Read all story-level spec files provided in the working directory before writing any code.
+- Identify all acceptance criteria, edge cases, and constraints mentioned.
 
 ### Step 2 — Create `tasks.md`
-- Create `tasks.md` at the repo root before writing any source code.
-- Break the work into numbered tasks grouped by layer (Infrastructure → Domain → Service → Controller → Tests → Docker → CI).
-- Each task must have a checkbox `[ ]`, a description, and an acceptance criterion.
-- Example format:
-  ```markdown
-  ## Infrastructure
-  - [ ] **T-01** Configure Flyway migrations V1–V3
-        AC: `mvn flyway:info` reports all migrations as `Success`
-  ```
-- Check off tasks as they are completed.
+- Create `tasks.md` at the repository root before writing any implementation code.
+- Break the work into discrete, testable tasks. Format:
 
-### Step 3 — Scaffold Project Structure
-- Create every directory and file listed in Section 2 exactly as specified.
-- Populate configuration files (`pom.xml`, `package.json`, `application.yml`, `tsconfig.json`) with correct dependencies and settings before writing business logic.
-- Commit message: `chore: scaffold project structure`
+```markdown
+## Tasks
 
-### Step 4 — Implement Database Migrations
-- Write Flyway SQL scripts in `db/migration/` following the `V{n}__{description}.sql` naming pattern.
-- All columns must have explicit types, `NOT NULL` constraints where appropriate, and indexed foreign keys.
-- Commit message: `feat: add Flyway database migrations`
+- [ ] Scaffold project structure and install dependencies
+- [ ] Configure Prisma schema and run initial migration
+- [ ] Implement token service (JWT sign/verify/blacklist)
+- [ ] Implement auth module (register, login, logout, refresh)
+- [ ] Implement password module (forgot, reset, change)
+- [ ] Implement MFA module (TOTP setup, verify, disable)
+- [ ] Implement email service (SES integration, templates)
+- [ ] Implement OIDC module (callback, token exchange)
+- [ ] Implement rate limiting and security middleware
+- [ ] Write unit tests for all services (≥ 90% coverage)
+- [ ] Write integration tests for all routes
+- [ ] Write frontend components and Redux slices
+- [ ] Write frontend tests (≥ 90% coverage)
+- [ ] Validate Docker builds and docker-compose stack
+- [ ] Confirm CI pipeline passes
+```
 
-### Step 5 — Implement Domain, Repository, and Service Layers (Java)
-- Implement in order: domain entities → repositories → services.
-- Every service method must validate inputs using Bean Validation (`@Valid`) before executing business logic.
-- Commit message: `feat: implement domain and service layer`
+- Check off tasks (`[x]`) as they are completed.
 
-### Step 6 — Implement Controllers and DTOs (Java)
-- Implement REST controllers; keep them thin (delegate all logic to services).
-- All DTOs must use `@NotNull`, `@NotBlank`, `@Email`, `@Size` annotations as appropriate.
-- Commit message: `feat: implement REST controllers`
+### Step 3 — Implement
+- Implement one module at a time in the order listed in `tasks.md`.
+- After completing each module, update the corresponding task checkbox.
+- Never leave a module partially implemented before moving to the next.
 
-### Step 7 — Implement Node/Express Layer
-- Implement in order: config/env → schemas → middleware → services → controllers → routes.
-- All external calls to the Java service must go through the service layer; controllers must not use Axios directly.
-- Commit message: `feat: implement Node BFF layer`
+### Step 4 — Test
+- Write tests immediately after implementing each module — do not batch all tests at the end.
+- Run `npm test` (API) and `npm test` (client) after each module is complete.
+- Fix all failures before proceeding to the next module.
 
-### Step 8 — Write Tests
-- Write unit tests before considering any feature complete.
-- Follow the test structure in Section 5.
-- Run all test suites and confirm they pass before proceeding.
-- Commit message: `test: add unit and integration tests`
-
-### Step 9 — Docker & CI
-- Write `Dockerfile` for each service and `docker-compose.yml`.
-- Write `.github/workflows/ci.yml`.
-- Verify `docker compose up --build` succeeds locally.
-- Commit message: `chore: add Docker and CI configuration`
-
-### Step 10 — Validate
-- Run the full test suite for both services.
-- Run `docker compose up --build` and smoke-test every endpoint.
-- Confirm coverage thresholds are met (see Section 5).
-- Update `tasks.md` — all checkboxes must be checked.
-- Commit message: `chore: final validation and cleanup`
+### Step 5 — Validate
+- Run the full test suite with coverage: `npm run test:coverage` in both `api/` and `client/`.
+- Confirm coverage thresholds are met (90% lines, functions, branches, statements).
+- Run `docker-compose up --build` and confirm all services start and health checks pass.
+- Run ESLint and Prettier checks: `npm run lint && npm run format:check` in both workspaces.
+- Confirm all `tasks.md` items are checked before declaring the implementation complete.
 
 ---
 
 ## 4. Coding Conventions
 
 ### General
-- All code must be production-grade: no `TODO` comments, no hardcoded secrets, no `System.out.println` or `console.log` in production paths.
-- Use structured logging: **SLF4J + Logback** (Java), **Winston** (Node). Log at `INFO` for lifecycle events, `WARN` for recoverable errors, `ERROR` for unhandled exceptions. Never log passwords, tokens, or PII.
+- Use **TypeScript** throughout — no `any` types; use `unknown` and narrow explicitly.
+- Enable `strict: true` in all `tsconfig.json` files.
+- Use `async/await` exclusively — no raw `.then()` chains.
+- All functions must have explicit return type annotations.
 
-### Java / Spring
+### Backend (Express.js)
+- **Module pattern**: each feature module owns its router, controller, service, schemas, and tests. No cross-module direct imports — go through the service layer.
+- **Controller responsibility**: parse and validate request, call service, return HTTP response. No business logic in controllers.
+- **Service responsibility**: all business logic, calls to repositories and external services. No `req`/`res` objects in services.
+- **Repository responsibility**: all Prisma queries isolated here. Services must not call `prisma` directly.
+- **Error handling**: throw instances of custom error classes from `utils/errors.ts`. The centralised `errorHandler.ts` middleware maps these to HTTP responses.
+- **Route naming**: `kebab-case` paths (`/auth/forgot-password`). HTTP verbs must be semantically correct (POST for mutations, GET for reads).
+- **Middleware order in `app.ts`**: helmet → cors → json body parser → rate limiter → routes → error handler.
+- **Environment variables**: all access through `config/env.ts` — never `process.env` directly in modules.
+- **Logging**: use the `logger.ts` Pino instance. Never use `console.log` in production code.
+- **JWT access tokens**: short-lived (15 minutes). Refresh tokens: long-lived (7 days), stored in `RefreshToken` table and rotated on each use.
+- **Passwords**: always hashed with `bcrypt` at cost factor 12 before persistence.
+- **MFA secrets**: encrypted at rest using AES-256-GCM before storing in the database.
 
-| Concern | Convention |
-|---|---|
-| **Naming** | `PascalCase` classes, `camelCase` methods/fields, `UPPER_SNAKE_CASE` constants |
-| **Package structure** | Feature-agnostic layers: `controller`, `service`, `repository`, `domain`, `dto`, `config`, `exception`, `util` |
-| **Controllers** | Annotated with `@RestController`; one controller per resource; return `ResponseEntity<T>` |
-| **Services** | Annotated with `@Service`; interfaces not required unless multiple implementations exist |
-| **Repositories** | Extend `JpaRepository<Entity, UUID>`; use `UUID` primary keys |
-| **DTOs** | Immutable records (`record LoginRequest(...)`) preferred over mutable classes |
-| **Validation** | Use `jakarta.validation` annotations on DTOs; trigger with `@Valid` at controller boundary |
-| **Exception handling** | All exceptions caught in `GlobalExceptionHandler`; return RFC 7807 `ProblemDetail` |
-| **Security** | Passwords stored as BCrypt hash (cost factor ≥ 12); never return password fields in responses |
-| **OAuth 2.0** | Configure `spring.security.oauth2.client` in `application.yml`; use `SecurityConfig` to define resource server and client beans |
-| **Transactions** | `@Transactional` on service methods that write; read-only queries annotated `@Transactional(readOnly = true)` |
-| **Environment** | All secrets via environment variables; use `@Value("${...}")` or `@ConfigurationProperties` |
+### Frontend (React + Redux)
+- Use **functional components** exclusively — no class components.
+- Use **RTK Query** for all API calls — no raw `fetch` or `axios` in components.
+- Access tokens stored **in-memory only** (Redux state). Refresh tokens sent via `HttpOnly` cookies.
+- Use `useAuth` hook to access auth state — never select from Redux directly in page components.
+- Component filenames: `PascalCase.tsx`. Hook filenames: `camelCase.ts`. Slice filenames: `camelCaseSlice.ts`.
+- All form submissions must disable the submit button while the request is in-flight.
+- Display field-level validation errors returned by the API.
 
-### Node / Express / TypeScript
-
-| Concern | Convention |
-|---|---|
-| **Language** | TypeScript strict mode (`"strict": true` in `tsconfig.json`) |
-| **Naming** | `camelCase` variables/functions, `PascalCase` types/interfaces, `kebab-case` file names |
-| **Routes** | Thin route files — only `router.METHOD(path, ...middleware, controller)` |
-| **Controllers** | Async functions; always `try/catch` and call `next(error)` on failure |
-| **Middleware** | Single responsibility; composed explicitly in route files |
-| **Validation** | Zod schemas in `src/schemas/`; applied via `validateRequest` middleware factory |
-| **Environment** | Parse and validate all env vars at startup using Zod in `src/config/env.ts`; fail fast if invalid |
-| **HTTP client** | Axios instance created once in `src/services/`; set `baseURL`, `timeout`, and auth interceptors |
-| **Error format** | `errorHandler.ts` returns `{ status, code, message }` JSON; never expose stack traces in production |
+### Naming Conventions
+| Artifact | Convention | Example |
+|---|---|---|
+| Files (backend) | `camelCase` with module suffix | `auth.service.ts` |
+| Files (frontend components) | `PascalCase` | `LoginPage.tsx` |
+| Variables / functions | `camelCase` | `generateResetToken()` |
+| Classes / interfaces | `PascalCase` | `AppError`, `UserRepository` |
+| Constants | `UPPER_SNAKE_CASE` | `JWT_EXPIRY_SECONDS` |
+| Database tables | `snake_case` (Prisma `@@map`) | `refresh_tokens` |
+| Environment variables | `UPPER_SNAKE_CASE` | `AWS_SES_REGION` |
 
 ---
 
 ## 5. Testing
 
-### Java (JUnit 5 + Mockito + Testcontainers)
+### Backend Tests
 
-**Unit tests** — `src/test/java/.../service/` and `.../controller/`
-- Use `@ExtendWith(MockitoExtension.class)`.
-- Mock all dependencies with `@Mock`; inject with `@InjectMocks`.
-- Test every public method: happy path + at least two negative paths.
-- Controller tests use `@WebMvcTest` with `MockMvc`; mock the service layer.
+**Unit tests** live alongside source files (`*.test.ts`).
+**Integration tests** live in `api/tests/integration/`.
 
-**Integration tests** — `src/test/java/.../repository/` and `.../integration/`
-- Use `@SpringBootTest` + Testcontainers `PostgreSQLContainer`.
-- `AuthFlowInteg
+#### Unit Test Rules
+- Mock all external dependencies: Prisma client, Redis client, AWS SES client, `openid-client`.
+- Use `jest.mock()` at the module level; restore mocks in `afterEach`.
+- Each `describe` block maps to one function or class method.
+- Test happy path, all validation error branches, and all thrown error paths.
+
+#### Integration Test Rules
+- Use a dedicated **test database** (separate Postgres schema, seeded in `beforeAll`, torn down in `afterAll`).
+- Use `Supertest` to make HTTP requests against the Express app.
+- Do not mock the database layer in integration tests.
+- Do mock AWS SES and external OIDC providers.
+
+#### Running Tests
+```bash
+# Unit tests only
+cd api && npm test
+
+# Unit tests with coverage
+cd api && npm run test:coverage
+
+# Integration tests
+cd api && npm run test:integration
+
+# Frontend tests
+cd client && npm test
+
+# Frontend tests with coverage
+cd client && npm run test:coverage
+```
+
+#### Coverage Requirements
+Configure Jest and Vitest to enforce these thresh
