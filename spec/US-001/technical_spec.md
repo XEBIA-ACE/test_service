@@ -1,87 +1,93 @@
 ## S-01
 
+## Technical Specification: Identity and Access Management Service
+
 ### Contracts & Interfaces
 
 #### API Contracts
-- **Endpoint**: `POST /api/v1/users`
-  - **Request Body**: 
-    - `name` (String) - User's full name.
-    - `email` (String) - User's email address.
-    - `password` (String) - User's password.
-  - **Response**:
-    - Success: `SignupResponse` with a message indicating profile creation.
-    - Error: Detailed error message specifying validation errors (e.g., email in use, insecure password).
 
-#### Database Schema
-- **Table**: `users`
-  - `id` (UUID, Primary Key)
-  - `name` (VARCHAR, NOT NULL)
-  - `email` (VARCHAR, NOT NULL, UNIQUE INDEX)
-  - `password_hash` (VARCHAR, NOT NULL)
+- **POST /api/v1/users/register**:
+  - **Request Body**:
+    - `email`: string, required, unique, valid format
+    - `password`: string, required, must meet complexity requirements
+  - **Responses**:
+    - `201 Created`: Successfully registered, verification email sent
+    - `400 Bad Request`: Validation error for fields
+    - `409 Conflict`: Email already registered
+    
+- **GET /api/v1/users/verify**:
+  - **Query Parameters**:
+    - `token`: string, required
+  - **Responses**:
+    - `200 OK`: User verified successfully
+    - `400 Bad Request`: Token validation failed (expired or invalid)
+    - `409 Conflict`: User is already verified
+
+#### Data Models
+
+- **User Table**
+  - Columns: `email (PK, string)`, `password (hash)`, `isVerified (boolean, default: false)`
+
+- **VerificationToken Table**
+  - Columns: `token (PK, UUID)`, `userId (FK, string)`, `expiresAt (datetime)`
 
 ### Test Strategy
 
-1. **Validation Tests**:
-   - **Unique Email Test**: Confirm response when email already exists.
-   - **Email Format Test**: Test various email formats for correctness.
-   - **Password Security Test**: Validate password length and complexity constraints.
-   
-2. **Database Tests**:
-   - **Email Uniqueness Constraint Test**: Ensure database rejects duplicate emails.
-   - **Hashed Password Storage Test**: Validate the password is stored as hash, not plaintext.
-   
-3. **Integration Tests**:
-   - Ensure full flow from user submission to profile confirmation works, presence of hashed password, and unique email constraint handling.
+- **Unit Testing**: Using Mocha and Chai for Node.js
+  - **Test Case**: Validate email format
+    - **Contract**: 400 error response for invalid `email` in `/api/v1/users/register`
+  - **Test Case**: Duplicate email registration
+    - **Contract**: 409 error response for `email` conflict in `/api/v1/users/register`
+  - **Test Case**: Password complexity
+    - **Contract**: 400 error response if `password` does not meet criteria
 
-**Testing Tools**: Jest and Supertest for Node.js components. JUnit and Mockito for integration with Spring Security components.
+- **Integration Testing**: Using Supertest to test endpoints
+  - **Test Case**: Successful registration flow
+    - **Contracts**: 201 response, presence of verification email
+  - **Test Case**: Token expiration
+    - **Contracts**: 400 error when accessing with expired `token` in `/api/v1/users/verify`
 
 ### Implementation Approach
 
 #### Core Implementation Logic
 
-- **Node.js Controller**: `ProfileController`
-  - **Method**: `createUserProfile(SignupRequest request)`
-  - Input validation performed using the `express-validator`.
-  
-- **Validation Module**: 
-  - **Function**: `validateSignupRequest(SignupRequest request)`
-    - Validates email format using regex, cross-checks email uniqueness via a database call, validates password complexity.
-  
-- **Security Module**:
-  - **Function**: `hashPassword(String password)`
-    - Uses bcrypt library in Node.js to hash user passwords before storage.
+- **UserRegistrationService** (class)
+  - Method: `register(email, password)`
+    - Checks email format, uniqueness, and password complexity
+    - Creates a user entry in the database
+    - Generates verification token and stores it
+    - Sends verification email via AWS SES
 
-- **Database Operations**: 
-  - Utilize PostgreSQL query to insert validated user profile into `users` table with hashed password.
-  
-- **Error Handling**: Implement express middleware to catch and format validation errors.
+- **VerificationService** (class)
+  - Method: `verify(token)`
+    - Validates the token, ensuring it has not expired
+    - Marks user as verified if valid
+    - Invalidates the token to prevent reuse
+
+#### Inter-Service Calls
+
+- **Email Service**: Use AWS SES to send verification emails. Integration via AWS SDK for Node.js, with asynchrony to improve registration responsiveness.
 
 ### Architectural Decision Records (ADRs)
 
-#### ADR-001: Use of Node.js for User Profile Management
-- **Context**: Node.js is already used for handling registration APIs.
-- **Decision**: Use Node.js for managing the functionality to create user profiles due to consistency and maintainability across the service.
-- **Rationale**: Centralizes profile management logic in Node.js which the team already supports.
-- **Alternatives**: Considered using Java Spring but rejected due to increased complexity and divergence from existing patterns.
-
-#### ADR-002: Email Uniqueness Check at the Database Level
-- **Context**: Ensures no duplicate emails are stored.
-- **Decision**: Implement a UNIQUE INDEX on the `users` table's email.
-- **Rationale**: Leverages database capabilities for integrity rather than solely relying on application-layer checks.
-- **Alternatives**: Application-side validation only, but less reliable under concurrent requests.
-
-#### ADR-003: Password Hashing Using bcrypt
-- **Context**: Requirement for secure storage.
-- **Decision**: Use bcrypt library for password hashing.
-- **Rationale**: Widely regarded for security strength and ease of integration with Node.js.
-- **Alternatives**: SHA-256 was considered, rejected due to lack of built-in salting and iterative hashing.
+- **ADR-001: Use of AWS SES for Email Sending**
+  - **Context**: Reliable email delivery for verification
+  - **Decision**: Chose AWS SES for its easy Node.js integration and reliability
+  - **Rationale**: Seamless integration with existing AWS ecosystem
+  - **Alternative**: SMTP, rejected for complexity and overhead
 
 ### Simplicity Gate Assessment
-- **Assessment**: Appropriate. Each technical design element established serves one or more functional requirements.
+
+- **Rating**: `appropriate`
+  - Direct mappings include: `POST /api/v1/users/register` for FR-001 to FR-005, `GET /api/v1/users/verify` for FR-006 to FR-009
 
 ### Affected Services and API Changes
-- **Affected Service**: User Management Service.
-- **API Changes**: Addition of `POST /api/v1/users` endpoint for user profile creation. No existing endpoints altered. 
 
-### Context
-- This technical specification lays out the necessary components to implement synchronized user profile creation with specified requirements ensuring system integrity and security.
+- **Service**: Identity and Access Management Service
+- **API Changes**: Addition of two new endpoints for registration and verification to handle user onboarding and activation.
+
+### Context Recap
+
+- **Service**: Identity and Access Management Service
+- **Existing Endpoints**: Extended with `/api/v1/users/register` and `/api/v1/users/verify`
+- **Referenced Functional Requirements**: 9 related to registration and verification
