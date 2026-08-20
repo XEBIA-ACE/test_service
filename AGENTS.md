@@ -1,28 +1,32 @@
 # AGENTS.md — User Management Service
 
+> **Stack:** Spring Boot · Java · OAuth 2.0
+> **Type:** Business Service
+> **Purpose:** User registration, authentication via OAuth 2.0, and session/token lifecycle management.
+
+---
+
 ## 1. Stack
 
-| Technology | Role |
+| Technology / Library | Role |
 |---|---|
-| **Java 21** | Primary backend language (use virtual threads where applicable) |
-| **Spring Boot 3.x** | Application framework (REST, DI, lifecycle management) |
-| **Spring Data JPA / Hibernate** | ORM layer for PostgreSQL persistence |
-| **Spring Security** | Authentication scaffolding and password encoding |
-| **Spring Mail (Jakarta Mail)** | Email confirmation dispatch |
-| **Flyway** | Database schema versioning and migrations |
-| **PostgreSQL 16** | Primary relational database |
-| **MapStruct** | DTO ↔ entity mapping (compile-time, no reflection) |
-| **Lombok** | Boilerplate reduction (`@Builder`, `@Data`, etc.) |
-| **Bean Validation (Jakarta)** | Request payload validation (`@Valid`, custom validators) |
-| **JUnit 5 + Mockito** | Unit and integration testing |
-| **Testcontainers** | PostgreSQL container for integration tests |
-| **React 18** | Frontend SPA (user registration UI) |
-| **TypeScript** | Strict typing for all frontend code |
-| **Axios** | HTTP client for API calls |
-| **React Hook Form + Zod** | Form state management and schema validation |
-| **Vite** | Frontend build tool and dev server |
-| **Vitest + React Testing Library** | Frontend unit and component tests |
-| **Docker / Docker Compose** | Containerisation and local orchestration |
+| **Java 21 (LTS)** | Primary language; use records, sealed classes, pattern matching where appropriate |
+| **Spring Boot 3.x** | Application framework; auto-configuration, embedded Tomcat |
+| **Spring Security 6.x** | Security filter chain, method-level security, OAuth 2.0 resource/auth server |
+| **Spring Authorization Server 1.x** | OAuth 2.0 / OIDC authorization server implementation |
+| **Spring Data JPA** | Repository abstraction over Hibernate ORM |
+| **PostgreSQL** | Primary relational datastore for user and token records |
+| **Flyway** | Database schema versioning and migration |
+| **Redis** | Session store and token blacklist/revocation cache |
+| **Spring Session (Redis)** | Distributed session management |
+| **MapStruct** | Compile-time DTO ↔ entity mapping |
+| **Lombok** | Boilerplate reduction (builders, loggers); restrict to non-domain classes |
+| **SpringDoc OpenAPI 3** | Auto-generated API documentation at `/swagger-ui.html` |
+| **JUnit 5 + Mockito** | Unit and slice testing |
+| **Testcontainers** | Integration tests with real PostgreSQL and Redis containers |
+| **Spring Security Test** | `@WithMockUser`, `SecurityMockMvcRequestPostProcessors` |
+| **JaCoCo** | Code coverage enforcement |
+| **Docker / Docker Compose** | Containerisation and local dev orchestration |
 | **GitHub Actions** | CI pipeline |
 
 ---
@@ -31,242 +35,275 @@
 
 ```
 user-management-service/
-├── AGENTS.md                          # This file
-├── tasks.md                           # Agent-generated task tracker (created before coding)
-├── docker-compose.yml                 # Orchestrates app + postgres + mailhog
-├── docker-compose.override.yml        # Local dev overrides (volumes, hot-reload)
-├── .env.example                       # Template for required environment variables
 ├── .github/
 │   └── workflows/
-│       └── ci.yml                     # GitHub Actions pipeline
-│
-├── backend/                           # Spring Boot module root
-│   ├── Dockerfile                     # Multi-stage backend image
-│   ├── pom.xml                        # Maven build descriptor
-│   └── src/
-│       ├── main/
-│       │   ├── java/com/company/usermanagement/
-│       │   │   ├── UserManagementApplication.java   # @SpringBootApplication entry point
-│       │   │   ├── config/
-│       │   │   │   ├── SecurityConfig.java           # Spring Security bean config
-│       │   │   │   ├── MailConfig.java               # JavaMailSender configuration
-│       │   │   │   └── OpenApiConfig.java            # SpringDoc / Swagger config
-│       │   │   ├── user/
-│       │   │   │   ├── controller/
-│       │   │   │   │   └── UserController.java       # REST endpoints for user operations
-│       │   │   │   ├── service/
-│       │   │   │   │   ├── UserService.java          # Interface defining user operations
-│       │   │   │   │   └── UserServiceImpl.java      # Business logic implementation
-│       │   │   │   ├── repository/
-│       │   │   │   │   └── UserRepository.java       # Spring Data JPA repository
-│       │   │   │   ├── domain/
-│       │   │   │   │   └── User.java                 # JPA entity
-│       │   │   │   ├── dto/
-│       │   │   │   │   ├── UserRegistrationRequest.java  # Inbound validated DTO
-│       │   │   │   │   └── UserResponse.java             # Outbound response DTO
-│       │   │   │   ├── mapper/
-│       │   │   │   │   └── UserMapper.java           # MapStruct interface
-│       │   │   │   └── validator/
-│       │   │   │       └── UniqueEmailValidator.java  # Custom constraint validator
-│       │   │   ├── email/
-│       │   │   │   ├── EmailService.java             # Interface for email dispatch
-│       │   │   │   └── EmailServiceImpl.java         # Spring Mail implementation
-│       │   │   └── exception/
-│       │   │       ├── GlobalExceptionHandler.java   # @RestControllerAdvice
-│       │   │       ├── UserAlreadyExistsException.java
-│       │   │       └── ErrorResponse.java            # Structured error payload DTO
-│       │   └── resources/
-│       │       ├── application.yml                   # Base configuration (no secrets)
-│       │       ├── application-local.yml             # Local dev profile
-│       │       ├── application-test.yml              # Test profile (Testcontainers)
-│       │       ├── templates/
-│       │       │   └── email/
-│       │       │       └── registration-confirmation.html  # Thymeleaf email template
-│       │       └── db/migration/
-│       │           ├── V1__create_users_table.sql    # Initial schema
-│       │           └── V2__add_email_verified_flag.sql
-│       └── test/
-│           ├── java/com/company/usermanagement/
-│           │   ├── user/
-│           │   │   ├── controller/
-│           │   │   │   └── UserControllerTest.java   # MockMvc slice tests (@WebMvcTest)
-│           │   │   ├── service/
-│           │   │   │   └── UserServiceImplTest.java  # Pure unit tests (Mockito)
-│           │   │   └── repository/
-│           │   │       └── UserRepositoryTest.java   # @DataJpaTest with Testcontainers
-│           │   ├── email/
-│           │   │   └── EmailServiceImplTest.java     # Unit test with mocked JavaMailSender
-│           │   └── integration/
-│           │       └── UserRegistrationIntegrationTest.java  # Full-stack @SpringBootTest
-│           └── resources/
-│               └── application-test.yml              # Testcontainers datasource override
-│
-└── frontend/                          # React + Vite module root
-    ├── Dockerfile                     # Multi-stage frontend image (build → nginx)
-    ├── package.json
-    ├── tsconfig.json                  # Strict TypeScript config
-    ├── vite.config.ts
-    ├── vitest.config.ts
-    ├── index.html
-    ├── public/
-    └── src/
-        ├── main.tsx                   # React entry point
-        ├── App.tsx                    # Root component and router setup
-        ├── api/
-        │   └── userApi.ts             # Axios calls to backend (typed with TS interfaces)
-        ├── features/
-        │   └── registration/
-        │       ├── RegistrationPage.tsx          # Page-level component
-        │       ├── RegistrationForm.tsx          # React Hook Form + Zod schema
-        │       ├── RegistrationForm.test.tsx     # Vitest + RTL component tests
-        │       └── registrationSchema.ts         # Zod validation schema
-        ├── components/
-        │   └── common/
-        │       ├── FormInput.tsx                 # Reusable controlled input
-        │       └── ErrorMessage.tsx              # Validation error display
-        ├── hooks/
-        │   └── useRegistration.ts               # Mutation hook (wraps userApi)
-        └── types/
-            └── user.ts                          # Shared TypeScript interfaces
+│       └── ci.yml                        # GitHub Actions CI pipeline
+├── docker/
+│   ├── Dockerfile                        # Multi-stage production image
+│   └── docker-compose.yml               # Local dev: app + postgres + redis
+├── src/
+│   ├── main/
+│   │   ├── java/com/company/usermgmt/
+│   │   │   ├── UserManagementApplication.java   # @SpringBootApplication entry point
+│   │   │   ├── config/
+│   │   │   │   ├── SecurityConfig.java          # Spring Security filter chain & OAuth2 config
+│   │   │   │   ├── AuthorizationServerConfig.java # Spring Authorization Server setup
+│   │   │   │   ├── RedisConfig.java             # RedisTemplate & Spring Session config
+│   │   │   │   └── OpenApiConfig.java           # SpringDoc customisation
+│   │   │   ├── controller/
+│   │   │   │   ├── UserController.java          # REST endpoints: registration, profile
+│   │   │   │   ├── AuthController.java          # Token introspection, logout, refresh
+│   │   │   │   └── advice/
+│   │   │   │       └── GlobalExceptionHandler.java  # @RestControllerAdvice
+│   │   │   ├── service/
+│   │   │   │   ├── UserService.java             # Registration, profile management
+│   │   │   │   ├── UserServiceImpl.java         # Concrete implementation
+│   │   │   │   ├── TokenService.java            # Token lifecycle: issue, revoke, introspect
+│   │   │   │   ├── TokenServiceImpl.java
+│   │   │   │   └── SessionService.java          # Session creation and invalidation
+│   │   │   ├── domain/
+│   │   │   │   ├── User.java                    # JPA entity — core user aggregate
+│   │   │   │   ├── Role.java                    # JPA entity — user roles
+│   │   │   │   ├── RefreshToken.java            # JPA entity — stored refresh tokens
+│   │   │   │   └── enums/
+│   │   │   │       ├── UserStatus.java          # ACTIVE, LOCKED, PENDING_VERIFICATION
+│   │   │   │       └── GrantType.java           # Supported OAuth2 grant types
+│   │   │   ├── repository/
+│   │   │   │   ├── UserRepository.java          # Spring Data JPA repository
+│   │   │   │   ├── RoleRepository.java
+│   │   │   │   └── RefreshTokenRepository.java
+│   │   │   ├── dto/
+│   │   │   │   ├── request/
+│   │   │   │   │   ├── UserRegistrationRequest.java  # Validated registration payload
+│   │   │   │   │   └── TokenRefreshRequest.java
+│   │   │   │   └── response/
+│   │   │   │       ├── UserResponse.java             # Safe user projection (no passwords)
+│   │   │   │       ├── TokenResponse.java            # access_token, refresh_token, expiry
+│   │   │   │       └── ErrorResponse.java
+│   │   │   ├── mapper/
+│   │   │   │   └── UserMapper.java              # MapStruct interface: User ↔ DTOs
+│   │   │   ├── security/
+│   │   │   │   ├── CustomUserDetailsService.java     # UserDetailsService impl
+│   │   │   │   ├── JwtTokenProvider.java             # JWT creation & validation utilities
+│   │   │   │   └── TokenRevocationFilter.java        # Checks Redis blacklist per request
+│   │   │   └── exception/
+│   │   │       ├── UserAlreadyExistsException.java
+│   │   │       ├── UserNotFoundException.java
+│   │   │       ├── TokenExpiredException.java
+│   │   │       └── InvalidCredentialsException.java
+│   │   └── resources/
+│   │       ├── application.yml                  # Base configuration
+│   │       ├── application-local.yml            # Local dev overrides
+│   │       ├── application-test.yml             # Test profile config
+│   │       └── db/migration/
+│   │           ├── V1__create_users_table.sql
+│   │           ├── V2__create_roles_table.sql
+│   │           └── V3__create_refresh_tokens_table.sql
+│   └── test/
+│       ├── java/com/company/usermgmt/
+│       │   ├── controller/
+│       │   │   ├── UserControllerTest.java       # @WebMvcTest slice tests
+│       │   │   └── AuthControllerTest.java
+│       │   ├── service/
+│       │   │   ├── UserServiceImplTest.java      # Pure unit tests with Mockito
+│       │   │   └── TokenServiceImplTest.java
+│       │   ├── repository/
+│       │   │   └── UserRepositoryTest.java       # @DataJpaTest slice tests
+│       │   ├── security/
+│       │   │   └── JwtTokenProviderTest.java
+│       │   └── integration/
+│       │       ├── UserRegistrationIT.java       # Full-stack with Testcontainers
+│       │       └── OAuth2FlowIT.java             # End-to-end OAuth2 token flow
+│       └── resources/
+│           └── application-test.yml
+├── tasks.md                                      # Agent-generated task checklist (see §3)
+├── pom.xml                                       # Maven build descriptor
+├── .gitignore
+├── .editorconfig
+└── README.md
 ```
 
 ---
 
 ## 3. Required Workflow
 
-The agent **must** follow these steps in order. Do not skip or reorder steps.
+The agent **must** follow these steps in order. Do not skip or reorder.
 
 ### Step 1 — Read Specifications
-- Read all story-level spec documents provided in the task context before writing any code.
-- Identify: all API contracts, validation rules, email trigger conditions, and acceptance criteria.
-- Note any ambiguities; add them as `⚠️ ASSUMPTION:` comments in `tasks.md`.
+- Parse all story-level spec documents provided in the session context.
+- Identify every endpoint, domain rule, security constraint, and data model requirement.
+- Note any ambiguities; do not invent behaviour not stated in the specs.
 
 ### Step 2 — Create `tasks.md`
-Create `tasks.md` in the project root before writing any implementation code. Structure it as:
+- Create `tasks.md` in the project root **before writing any source code**.
+- Structure it as a Markdown checklist with sections: `Setup`, `Domain & DB`, `Security & OAuth2`, `API Layer`, `Testing`, `Docker & CI`.
+- Each task must be a single, verifiable action (e.g., `- [ ] Create V1__create_users_table.sql migration`).
+- Tick tasks (`- [x]`) only after the corresponding code is committed and tests pass.
 
-```markdown
-# Task Tracker — User Management Service
+### Step 3 — Implement
+Follow this sub-order within implementation:
+1. `pom.xml` — declare all dependencies and plugins first.
+2. Flyway migrations — schema before entities.
+3. Domain entities (`domain/`) — no Spring dependencies inside entity classes.
+4. Repositories — interfaces only; no custom SQL unless required.
+5. DTOs and MapStruct mappers.
+6. Service interfaces then implementations.
+7. Security configuration (`SecurityConfig`, `AuthorizationServerConfig`).
+8. Controllers and `GlobalExceptionHandler`.
+9. `application.yml` and profile-specific configs.
 
-## Status Legend
-- [ ] Not started  - [~] In progress  - [x] Done  - [!] Blocked
+### Step 4 — Test
+- Write tests **alongside** each implementation class, not after all code is complete.
+- Every service method must have a corresponding unit test before moving to the next method.
+- Run the full test suite: `./mvnw verify`.
+- Confirm JaCoCo report shows ≥ 90% line and branch coverage.
 
-## Tasks
-- [ ] TASK-001: Scaffold Maven project structure and pom.xml
-- [ ] TASK-002: Configure application.yml and profiles
-- [ ] TASK-003: Write Flyway migration V1 (users table)
-- [ ] TASK-004: Implement User JPA entity
-- [ ] TASK-005: Implement UserRepository
-- [ ] TASK-006: Implement UserRegistrationRequest DTO with Bean Validation
-- [ ] TASK-007: Implement UserMapper (MapStruct)
-- [ ] TASK-008: Implement UserServiceImpl (registration logic)
-- [ ] TASK-009: Implement EmailServiceImpl (confirmation email)
-- [ ] TASK-010: Implement UserController (POST /api/v1/users/register)
-- [ ] TASK-011: Implement GlobalExceptionHandler
-- [ ] TASK-012: Write unit tests — UserServiceImplTest
-- [ ] TASK-013: Write unit tests — EmailServiceImplTest
-- [ ] TASK-014: Write slice tests — UserControllerTest
-- [ ] TASK-015: Write repository tests — UserRepositoryTest
-- [ ] TASK-016: Write integration test — UserRegistrationIntegrationTest
-- [ ] TASK-017: Scaffold React/Vite frontend
-- [ ] TASK-018: Implement RegistrationForm with Zod validation
-- [ ] TASK-019: Implement userApi.ts Axios client
-- [ ] TASK-020: Write frontend component tests
-- [ ] TASK-021: Write Dockerfiles (backend + frontend)
-- [ ] TASK-022: Write docker-compose.yml
-- [ ] TASK-023: Write GitHub Actions CI workflow
-- [ ] TASK-024: Validate coverage ≥ 90% (backend + frontend)
-```
-
-Update task status as each task is completed.
-
-### Step 3 — Implement Backend (in dependency order)
-1. `pom.xml` → `application.yml` → Flyway migrations → Entity → Repository → DTOs → Mapper → Service → EmailService → Controller → ExceptionHandler.
-2. Run `./mvnw compile` after each layer. Fix all compiler errors before proceeding.
-3. Never commit code that does not compile.
-
-### Step 4 — Implement Frontend (after backend API is stable)
-1. Scaffold with Vite: `npm create vite@latest frontend -- --template react-ts`.
-2. Install dependencies: `npm install axios react-hook-form zod @hookform/resolvers`.
-3. Implement in order: types → api client → Zod schema → form component → page → hooks.
-4. Run `npm run build` to verify no TypeScript errors before writing tests.
-
-### Step 5 — Write Tests
-- Write tests for each layer as specified in Section 5.
-- Run backend tests: `./mvnw test`.
-- Run frontend tests: `npm run test`.
-- Do not proceed to Step 6 until all tests pass.
-
-### Step 6 — Validate
-- Generate backend coverage report: `./mvnw verify` (JaCoCo).
-- Generate frontend coverage: `npm run test -- --coverage`.
-- Confirm both meet the **90% unit test coverage** threshold.
-- Run `./mvnw checkstyle:check` and `npm run lint` — zero violations allowed.
-- Run `docker compose up --build` and perform a manual smoke test of the registration flow end-to-end.
-- Mark all tasks `[x]` in `tasks.md` only after validation passes.
+### Step 5 — Validate
+- Run `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` and confirm the application starts without errors.
+- Verify `/actuator/health` returns `{"status":"UP"}`.
+- Verify `/swagger-ui.html` renders all documented endpoints.
+- Run `docker compose -f docker/docker-compose.yml up --build` and repeat health check against the containerised service.
+- Update all `tasks.md` checkboxes to `[x]` and commit.
 
 ---
 
 ## 4. Coding Conventions
 
-### Java / Spring Boot
+### Naming
+| Artifact | Convention | Example |
+|---|---|---|
+| Packages | `com.company.usermgmt.<layer>` | `com.company.usermgmt.service` |
+| Classes | `UpperCamelCase` | `UserServiceImpl` |
+| Interfaces | No `I` prefix | `UserService` (not `IUserService`) |
+| Methods | `lowerCamelCase`, verb-first | `registerUser()`, `revokeToken()` |
+| Constants | `UPPER_SNAKE_CASE` | `TOKEN_EXPIRY_SECONDS` |
+| DB tables | `snake_case`, plural | `users`, `refresh_tokens` |
+| Flyway scripts | `V{n}__{description}.sql` | `V1__create_users_table.sql` |
+| Test classes | Mirror source class + `Test` or `IT` suffix | `UserServiceImplTest`, `OAuth2FlowIT` |
 
-| Rule | Detail |
-|---|---|
-| **Package structure** | Feature-first: `com.company.usermanagement.{feature}.{layer}` |
-| **Class naming** | `PascalCase`; suffix by role: `*Controller`, `*Service`, `*ServiceImpl`, `*Repository`, `*Mapper`, `*Request`, `*Response` |
-| **Method naming** | `camelCase`; verb-first: `registerUser()`, `sendConfirmationEmail()`, `findByEmail()` |
-| **Constants** | `UPPER_SNAKE_CASE` in dedicated `*Constants.java` class |
-| **DTOs** | Use Java `record` for immutable DTOs (e.g., `UserResponse`); use regular class + `@Builder` for mutable request objects |
-| **Entities** | Annotate with `@Entity`, `@Table(name="users")`; use `UUID` as primary key; include `createdAt`/`updatedAt` with `@CreationTimestamp`/`@UpdateTimestamp` |
-| **Validation** | All validation annotations on the DTO, never on the entity; use `@Valid` in controller method parameters |
-| **Service layer** | `UserService` interface + `UserServiceImpl`; all business logic lives in the service, never in the controller |
-| **Transactions** | `@Transactional` on service methods that write; `@Transactional(readOnly = true)` on reads |
-| **Exception handling** | Throw domain exceptions (`UserAlreadyExistsException`) from service; catch and map in `GlobalExceptionHandler` only |
-| **Logging** | Use SLF4J `LoggerFactory`; log at `INFO` for business events, `DEBUG` for diagnostics, `ERROR` for exceptions with stack traces |
-| **No field injection** | Use constructor injection only; Lombok `@RequiredArgsConstructor` is acceptable |
-| **Profiles** | `local`, `test`, `prod`; never hardcode environment-specific values |
+### Architecture Patterns
+- **Layered architecture:** Controller → Service → Repository. Controllers must not call repositories directly.
+- **Interface-driven services:** Always inject the interface, never the concrete class.
+- **DTOs at the boundary:** Entities must never be serialised directly to HTTP responses. Use `UserResponse`, etc.
+- **Immutable DTOs:** Declare request/response DTOs as Java `record` types.
+- **Validation:** Use `jakarta.validation` annotations on request records; validate at the controller layer with `@Valid`.
+- **Exception handling:** Throw domain-specific unchecked exceptions from services; map to HTTP status codes exclusively in `GlobalExceptionHandler`.
+- **No business logic in controllers:** Controllers are thin — parse input, call service, return response.
+- **Password storage:** Always encode with `BCryptPasswordEncoder` (strength 12). Never log or return passwords.
+- **Secrets:** All secrets (DB password, JWT signing key, client secrets) must come from environment variables; never hardcode in `application.yml`.
 
-### TypeScript / React
-
-| Rule | Detail |
-|---|---|
-| **File naming** | `PascalCase` for components (`RegistrationForm.tsx`); `camelCase` for hooks (`useRegistration.ts`), utils, and API files |
-| **Component structure** | One component per file; named exports only (no default exports except pages) |
-| **TypeScript** | `strict: true` in `tsconfig.json`; no `any` types; define all API response shapes in `src/types/` |
-| **Forms** | React Hook Form for all form state; Zod schema defined separately in `*Schema.ts` file; resolver wired via `@hookform/resolvers/zod` |
-| **API calls** | All HTTP calls in `src/api/`; return typed responses; handle errors explicitly — no silent catches |
-| **Hooks** | Custom hooks in `src/hooks/`; prefix with `use`; single responsibility |
-| **Styling** | CSS Modules (`.module.css`) co-located with component files |
-| **No inline styles** | Zero `style={{}}` props in JSX |
+### Style
+- Follow Google Java Style Guide.
+- Maximum line length: 120 characters.
+- Use `@Slf4j` (Lombok) for logging; log at `DEBUG` for method entry/exit in services, `ERROR` for exceptions.
+- Prefer `Optional` return types from repositories; never return `null` from service methods.
+- Annotate all public service methods with `@Transactional` (read-only where applicable).
 
 ---
 
 ## 5. Testing
 
-### Backend Testing Strategy
+### Test Categories
 
-#### Unit Tests (Mockito — target: 90%+ line coverage)
+| Category | Annotation / Tool | Scope |
+|---|---|---|
+| Unit | JUnit 5 + Mockito | Single class; all dependencies mocked |
+| Web slice | `@WebMvcTest` | Controller + security filter chain; no DB |
+| JPA slice | `@DataJpaTest` + H2/Testcontainers | Repository queries only |
+| Integration | `@SpringBootTest` + Testcontainers | Full application context; real PG + Redis |
 
-**`UserServiceImplTest.java`**
-- Mock `UserRepository` and `EmailService`.
-- Test: successful registration creates user and triggers email.
-- Test: duplicate email throws `UserAlreadyExistsException`.
-- Test: password is encoded before persistence (verify `PasswordEncoder` called).
-- Test: `EmailService.sendConfirmationEmail()` called exactly once on success.
+### Rules
+- All unit tests must be **pure** — no Spring context loaded, no `@SpringBootTest`.
+- Use `@ExtendWith(MockitoExtension.class)` on all unit test classes.
+- Use `MockMvc` in `@WebMvcTest` tests; set up `SecurityMockMvcRequestPostProcessors.jwt()` for authenticated endpoints.
+- Integration tests must use `@Testcontainers` with `@Container` fields for PostgreSQL and Redis; never depend on an external running service.
+- Each test method must follow **Arrange / Act / Assert** structure with blank lines separating sections.
+- Test method names: `methodName_stateUnderTest_expectedBehaviour` (e.g., `registerUser_whenEmailExists_throwsUserAlreadyExistsException`).
 
-**`EmailServiceImplTest.java`**
-- Mock `JavaMailSender` and `TemplateEngine`.
-- Test: `MimeMessage` is constructed with correct `to`, `subject`, and HTML body.
-- Test: `MailException` is caught and re-thrown as a domain exception.
+### Coverage Enforcement
+Add to `pom.xml`:
 
-**`UserControllerTest.java`** (`@WebMvcTest`)
-- Mock `UserService` via `@MockBean`.
-- Test: `POST /api/v1/users/register` with valid payload returns `201 Created` with `UserResponse`.
-- Test: Invalid payload (missing email, weak password) returns `400 Bad Request` with structured `ErrorResponse`.
-- Test: Duplicate email returns `409 Conflict`.
-- Test: Verify response body field names match the API contract.
+```xml
+<plugin>
+  <groupId>org.jacoco</groupId>
+  <artifactId>jacoco-maven-plugin</artifactId>
+  <version>0.8.11</version>
+  <executions>
+    <execution>
+      <id>prepare-agent</id>
+      <goals><goal>prepare-agent</goal></goals>
+    </execution>
+    <execution>
+      <id>check</id>
+      <phase>verify</phase>
+      <goals><goal>check</goal></goals>
+      <configuration>
+        <rules>
+          <rule>
+            <element>BUNDLE</element>
+            <limits>
+              <limit>
+                <counter>LINE</counter>
+                <value>COVEREDRATIO</value>
+                <minimum>0.90</minimum>
+              </limit>
+              <limit>
+                <counter>BRANCH</counter>
+                <value>COVEREDRATIO</value>
+                <minimum>0.90</minimum>
+              </limit>
+            </limits>
+          </rule>
+        </rules>
+        <excludes>
+          <exclude>com/company/usermgmt/UserManagementApplication.class</exclude>
+          <exclude>com/company/usermgmt/dto/**</exclude>
+          <exclude>com/company/usermgmt/domain/enums/**</exclude>
+        </excludes>
+      </configuration>
+    </execution>
+  </executions>
+</plugin>
+```
 
-**`UserRepositoryTest.java`** (`@DataJpaTest` + Testcontainers)
-- Test: `save()` persists user and auto-generates UUID.
-- Test: `findByEmail()` returns correct user.
-- Test:
+### Running Tests
+```bash
+# Unit + integration tests with coverage report
+./mvnw verify
+
+# Unit tests only (fast feedback loop)
+./mvnw test -Dgroups="unit"
+
+# Integration tests only
+./mvnw verify -Dgroups="integration"
+
+# View coverage report
+open target/site/jacoco/index.html
+```
+
+---
+
+## 6. Docker & CI
+
+### Dockerfile (`docker/Dockerfile`)
+
+```dockerfile
+# ── Stage 1: Build ──────────────────────────────────────────────────────────
+FROM eclipse-temurin:21-jdk-alpine AS builder
+WORKDIR /workspace
+
+COPY pom.xml .
+COPY .mvn/ .mvn/
+COPY mvnw .
+RUN ./mvnw dependency:go-offline -q
+
+COPY src/ src/
+RUN ./mvnw package -DskipTests -q
+
+# Extract layers for optimal caching
+RUN java -Djarmode=layertools \
+    -jar target/user-management-service-*.jar extract \
+    --destination target/extracted
+
+# ── Stage 2: Runtime ─────────────────────────────────────────────────────────
+FROM eclipse-temurin:21-jre-alpine AS runtime

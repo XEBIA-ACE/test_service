@@ -1,83 +1,23 @@
 spring:
   application:
-    name: ecommerce-platform
+    name: user-management-service
 
-  # ---------------------------------------------------------------------------
-  # MySQL / JPA configuration
-  # ---------------------------------------------------------------------------
-  datasource:
-    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:ecommerce}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-    username: ${MYSQL_USERNAME:root}
-    password: ${MYSQL_PASSWORD:secret}
-    driver-class-name: com.mysql.cj.jdbc.Driver
-    hikari:
-      connection-timeout: 20000
-      maximum-pool-size: 10
-      minimum-idle: 2
-      idle-timeout: 300000
-      max-lifetime: 1200000
-      pool-name: EcommerceHikariPool
-
-  jpa:
-    hibernate:
-      ddl-auto: ${JPA_DDL_AUTO:validate}
-    show-sql: ${JPA_SHOW_SQL:false}
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.MySQLDialect
-        format_sql: true
-        use_sql_comments: true
-    open-in-view: false
-
-  # ---------------------------------------------------------------------------
-  # MongoDB configuration
-  # ---------------------------------------------------------------------------
-  data:
-    mongodb:
-      uri: mongodb://${MONGODB_USERNAME:admin}:${MONGODB_PASSWORD:secret}@${MONGODB_HOST:localhost}:${MONGODB_PORT:27017}/${MONGODB_DATABASE:ecommerce}?authSource=admin
-      auto-index-creation: true
-
-# ---------------------------------------------------------------------------
-# Server configuration
-# ---------------------------------------------------------------------------
 server:
   port: ${SERVER_PORT:8080}
-  servlet:
-    context-path: /
-  error:
-    include-message: always
-    include-binding-errors: always
 
-# ---------------------------------------------------------------------------
-# Logging
-# ---------------------------------------------------------------------------
-logging:
-  level:
-    root: INFO
-    com.ecommerce.platform: ${LOG_LEVEL_APP:DEBUG}
-    org.springframework.web: ${LOG_LEVEL_WEB:INFO}
-    org.hibernate.SQL: ${LOG_LEVEL_SQL:WARN}
-    org.hibernate.type.descriptor.sql: ${LOG_LEVEL_SQL_PARAMS:WARN}
-  pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+jwt:
+  secret: ${JWT_SECRET:change-me-in-production-must-be-at-least-32-chars}
+  expiration-ms: ${JWT_EXPIRATION_MS:3600000}
 
-# ---------------------------------------------------------------------------
-# Actuator (optional – useful for health probes in Kubernetes)
-# ---------------------------------------------------------------------------
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info
   endpoint:
     health:
-      show-details: when-authorized
-  info:
-    env:
-      enabled: true
+      show-details: always
 
-info:
-  app:
-    name: ${spring.application.name}
-    description: E-commerce Platform Service
-    version: "@project.version@"
+logging:
+  level:
+    com.example.usermanagement: DEBUG

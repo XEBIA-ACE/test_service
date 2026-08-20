@@ -1,59 +1,37 @@
-# ============================================================
-# Stage 1: Build
-# ============================================================
-FROM maven:3.9-eclipse-temurin-17 AS builder
+# ── Stage 1: Build ────────────────────────────────────────────────────────────
+FROM eclipse-temurin:21-jdk-alpine AS builder
 
-LABEL maintainer="ecommerce-platform"
-LABEL description="E-commerce Platform Service - Build Stage"
+WORKDIR /workspace
 
-WORKDIR /app
-
-# Copy Maven wrapper and POM first to leverage Docker layer caching
+# Copy Maven wrapper and POM first for layer caching
+COPY mvnw .
+COPY .mvn .mvn
 COPY pom.xml .
-COPY .mvn/ .mvn/
 
 # Download dependencies (cached unless pom.xml changes)
-RUN mvn dependency:go-offline -B
+RUN ./mvnw dependency:go-offline -q
 
-# Copy source code
-COPY src/ src/
+# Copy source and build
+COPY src src
+RUN ./mvnw package -DskipTests -q
 
-# Build the application, skipping tests (tests run in CI pipeline)
-RUN mvn clean package -DskipTests -B
+# ── Stage 2: Runtime ──────────────────────────────────────────────────────────
+FROM eclipse-temurin:21-jre-alpine
 
-# ============================================================
-# Stage 2: Runtime
-# ============================================================
-FROM eclipse-temurin:17-jre-alpine AS runtime
+LABEL maintainer="platform-team@example.com"
+LABEL org.opencontainers.image.title="user-management-service"
+LABEL org.opencontainers.image.description="Handles user registration, authentication, and session management"
 
-LABEL maintainer="ecommerce-platform"
-LABEL description="E-commerce Platform Service - Runtime Stage"
-
-# Install curl for health checks
-RUN apk add --no-cache curl
-
-# Create a non-root user for security
+# Non-root user for security
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+USER appuser
 
 WORKDIR /app
 
-# Copy the built JAR from the builder stage
-COPY --from=builder /app/target/*.jar app.jar
+COPY --from=builder /workspace/target/*.jar app.jar
 
-# Change ownership to non-root user
-RUN chown -R appuser:appgroup /app
-
-# Switch to non-root user
-USER appuser
-
-# Expose the application port
 EXPOSE 8080
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-  CMD curl -f http://localhost:8080/health || exit 1
-
-# Run the application
 ENTRYPOINT ["java", \
   "-XX:+UseContainerSupport", \
   "-XX:MaxRAMPercentage=75.0", \
