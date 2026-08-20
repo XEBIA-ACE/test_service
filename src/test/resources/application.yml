@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: user-management-service-test
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration
+
+jwt:
+  secret: test-secret-key-that-is-at-least-32-characters-long
+  expiration-ms: 3600000

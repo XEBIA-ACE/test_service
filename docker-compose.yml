@@ -1,0 +1,159 @@
+# ==============================================================
+# E-commerce Platform Service — Docker Compose
+# ==============================================================
+# Usage:
+#   docker-compose up -d          # start all services
+#   docker-compose down           # stop all services
+#   docker-compose down -v        # stop and remove volumes
+# ==============================================================
+
+version: "3.9"
+
+services:
+  # ------------------------------------------------------------
+  # Spring Boot Application
+  # ------------------------------------------------------------
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ecommerce-app
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=${APP_ENV:-development}
+      # MySQL
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-ecommerce_db}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      - SPRING_DATASOURCE_USERNAME=${MYSQL_USERNAME:-ecommerce_user}
+      - SPRING_DATASOURCE_PASSWORD=${MYSQL_PASSWORD:-your_mysql_password}
+      # MongoDB
+      - SPRING_DATA_MONGODB_URI=mongodb://${MONGODB_USERNAME:-ecommerce_user}:${MONGODB_PASSWORD:-your_mongodb_password}@mongodb:27017/${MONGODB_DATABASE:-ecommerce_cart_db}?authSource=admin
+      # JWT
+      - JWT_SECRET=${JWT_SECRET:-your_jwt_secret_key_here}
+      - JWT_EXPIRATION_MS=${JWT_EXPIRATION_MS:-86400000}
+      # Email
+      - EMAIL_VERIFICATION_ENABLED=${EMAIL_VERIFICATION_ENABLED:-true}
+      - EMAIL_HOST=${EMAIL_HOST:-smtp.example.com}
+      - EMAIL_PORT=${EMAIL_PORT:-587}
+      - EMAIL_USERNAME=${EMAIL_USERNAME:-noreply@example.com}
+      - EMAIL_PASSWORD=${EMAIL_PASSWORD:-your_email_password}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ------------------------------------------------------------
+  # Notification / Email-Verification Microservice (Node.js)
+  # ------------------------------------------------------------
+  notification-service:
+    build:
+      context: ./node-service
+      dockerfile: Dockerfile
+    container_name: ecommerce-notification-service
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - MONGODB_URI=mongodb://${MONGODB_USERNAME:-ecommerce_user}:${MONGODB_PASSWORD:-your_mongodb_password}@mongodb:27017/ecommerce_notifications?authSource=admin
+      - EMAIL_HOST=${EMAIL_HOST:-smtp.example.com}
+      - EMAIL_PORT=${EMAIL_PORT:-587}
+      - EMAIL_USERNAME=${EMAIL_USERNAME:-noreply@example.com}
+      - EMAIL_PASSWORD=${EMAIL_PASSWORD:-your_email_password}
+      - EMAIL_FROM=${EMAIL_FROM:-noreply@example.com}
+      - SPRING_SERVICE_URL=http://app:8080
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ------------------------------------------------------------
+  # MySQL 8 — Relational data (users, products, orders)
+  # ------------------------------------------------------------
+  mysql:
+    image: mysql:8.0
+    container_name: ecommerce-mysql
+    restart: unless-stopped
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_password_change_me}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-ecommerce_db}
+      MYSQL_USER: ${MYSQL_USERNAME:-ecommerce_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-your_mysql_password}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-root_password_change_me}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+      --default-authentication-plugin=mysql_native_password
+
+  # ------------------------------------------------------------
+  # MongoDB 7 — Document data (shopping cart, sessions)
+  # ------------------------------------------------------------
+  mongodb:
+    image: mongo:7.0
+    container_name: ecommerce-mongodb
+    restart: unless-stopped
+    ports:
+      - "${MONGODB_PORT:-27017}:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGODB_USERNAME:-ecommerce_user}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGODB_PASSWORD:-your_mongodb_password}
+      MONGO_INITDB_DATABASE: ${MONGODB_DATABASE:-ecommerce_cart_db}
+    volumes:
+      - mongo_data:/data/db
+      - ./docker/mongo/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+# ----------------------------------------------------------------
+# Named Volumes
+# ----------------------------------------------------------------
+volumes:
+  mysql_data:
+    driver: local
+    name: ecommerce_mysql_data
+  mongo_data:
+    driver: local
+    name: ecommerce_mongo_data
+
+# ----------------------------------------------------------------
+# Networks
+# ----------------------------------------------------------------
+networks:
+  ecommerce-network:
+    driver: bridge
+    name: ecommerce-network
